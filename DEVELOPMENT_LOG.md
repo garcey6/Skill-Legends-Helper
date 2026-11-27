@@ -214,5 +214,8 @@
   `app/overlay/hud.py` `settings_button`、`static/app.js` 的 `?open=guides` 分支、
   `tests/test_launcher.py`、`tests/test_guide_editor.py`。
 - **状态**：已实现并测试；HUD 按钮在 1920×1080 下为 118×24，位于右上角。
+- **启动器回归（2026-11-27）**：重写后的 `.bat` 曾以 LF-only 保存，`cmd.exe` 解析 `%PYTHON_EXE%`
+  和中文 `echo` 行时出错，浮窗没有启动。批处理必须用 CRLF；启动器正文改为 ASCII，中文提示
+  交给 Python 输出。`tests/test_launcher.py` 增加 CRLF 与无全角括号守卫。
 
 ## 2026-11-21 “未核验”不是免责声明

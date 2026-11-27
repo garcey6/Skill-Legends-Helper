@@ -22,6 +22,12 @@ class LauncherTest(unittest.TestCase):
         self.assertNotIn("run.py", text)
         self.assertNotIn("choice", text)
         self.assertNotIn(":menu", text)
+        self.assertNotIn("（", text)
+
+    def test_launcher_uses_crlf_for_cmd(self) -> None:
+        raw = (ROOT / "启动助手.bat").read_bytes()
+        self.assertGreater(raw.count(b"\r\n"), 0)
+        self.assertEqual(raw.count(b"\n"), raw.count(b"\r\n"))
 
     def test_hero_warning_for_one_hero(self) -> None:
         self.assertEqual(agent.hero_warning([{"name": "森林游侠"}]), "")

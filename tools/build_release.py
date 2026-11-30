@@ -89,6 +89,11 @@ def collect_release_files(root: Path = ROOT) -> List[ReleaseFile]:
         for path in _walk_files(static_root):
             collected.append(ReleaseFile(path, path.relative_to(root).as_posix()))
 
+    assets_root = root / "assets"
+    if assets_root.is_dir():
+        for path in _walk_files(assets_root):
+            collected.append(ReleaseFile(path, path.relative_to(root).as_posix()))
+
     for name in TOP_LEVEL_FILES:
         path = root / name
         if path.is_file():
@@ -197,14 +202,17 @@ def _pyinstaller_command(
         str(root),
         "--add-data",
         f"{stage}{os.pathsep}.",
-        str(entry),
     ]
+    icon = root / "assets" / "brand" / "app.ico"
+    if icon.is_file():
+        command.extend(["--icon", str(icon)])
     # Test-only dependencies must never leak into a release even if the build
     # environment happens to have them installed.
     for module in ("pytest", "_pytest", "tests", "test"):
         command.extend(["--exclude-module", module])
     if importlib.util.find_spec("rapidocr_onnxruntime") is not None:
         command.extend(["--collect-all", "rapidocr_onnxruntime"])
+    command.append(str(entry))
     return command
 
 

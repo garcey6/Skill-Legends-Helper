@@ -31,6 +31,7 @@ class ReleaseFilesTest(unittest.TestCase):
             "data/uploads/clip.png",
             "data/source/raw.xlsx",
             "static/index.html",
+            "assets/brand/app.ico",
             "README.md",
             "LICENSE",
             "CHANGELOG.md",
@@ -56,6 +57,7 @@ class ReleaseFilesTest(unittest.TestCase):
         self.assertIn("data/art/hero.png", names)
         self.assertIn("data/guides/demo.md", names)
         self.assertIn("static/index.html", names)
+        self.assertIn("assets/brand/app.ico", names)
         self.assertIn("README.md", names)
         self.assertIn("LICENSE", names)
         self.assertIn("docs/USER_GUIDE.md", names)

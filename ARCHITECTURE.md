@@ -201,17 +201,19 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 重采、缩放参数和失败隔离有明确落点；重采时必须给每组独立模板文件，并加“不同分组文件
 不应相同”的测试。
 
-## 7. 品牌资产与启动画面（计划，未实现）
+## 7. 品牌资产与启动画面（图标已接入，启动画面未实现）
 
-当前 `tools/build_release.py` 未传 `--icon`，也没有启动画面。接入时按下述位置：
+品牌图标已接入：
 
-- `assets/brand/app.ico`：多尺寸 16/24/32/48/64/128/256；源图 RGBA 正方形 PNG，非正方形先
-  等比缩放并居中填充。
-- `assets/brand/source.png`：品牌源图；不与 `data/recognize/` 模板混放。
-- PyInstaller `--icon` 只影响 exe 文件和资源管理器，不影响窗口标题栏/任务栏；窗口图标要在
-  Tk 里单独设置，任务栏分组用 AppUserModelID。
-- 启动画面用 `--splash`；进入主循环后调用 `pyi_splash.close()`，并加 `try/except`（该模块
-  只在打包后存在）。内置闪屏文字避免洋红色，它可能被当作透明色。
+- `assets/brand/source.png`：唯一源图，1024×1024 RGBA，透明背景、方形、主体居中；不与
+  `data/recognize/` 识别模板混放。
+- `assets/brand/app.ico`：一个 ICO 内含 16/24/32/48/64/128/256 七层，`tools/build_release.py`
+  通过 PyInstaller `--icon` 传给 exe/资源管理器。
+- `assets/brand/window.png`：256×256，`Hud` 启动时用 Tk `iconphoto` 设置窗口图标；
+  `agent.set_app_user_model_id("XuanJi.Helper")` 固定任务栏分组。
+- `static/favicon.png`：网页控制台 64×64 favicon，由同一源图缩小。
+- 启动画面仍未实现：将来用 `--splash`，进入主循环后调用 `pyi_splash.close()`，并加
+  `try/except`（该模块只在打包后存在）。内置闪屏文字避免洋红色，它可能被当作透明色。
 
 ## 8. 已知限制
 
@@ -220,4 +222,4 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 - 真实帧 holdout 只有 10 组，准确率结论只覆盖这十张图；其中 4 张全屏压力样本和 B/C/D 三组未标注流派。C 已作为真实失败样本入库，并由全名兜底识别。
 - `screenshot_2560_80` 在 80 亮度下流派分段曾失败（`run_count 13`）；M3 按 `base_run_w` 缩放最小 run 宽后降到 8，但流派状态仍为 `partial`，且 7 组流派标签未人工核对，不能当作流派回归通过证据。
 - 预设功能未实现；当前只有系统推荐。
-- 无应用图标/启动画面/代码签名，Windows SmartScreen 可能提示未知发布者。
+- 启动画面/代码签名未实现；Windows SmartScreen 可能提示未知发布者。

@@ -707,8 +707,17 @@ def ensure_std_streams() -> None:
             setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
 
 
+def set_app_user_model_id(app_id: str = "XuanJi.Helper") -> None:
+    """Give the process a stable taskbar identity so Windows uses our icon."""
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+    except Exception:
+        pass
+
+
 def main(argv=None) -> int:
     ensure_std_streams()
+    set_app_user_model_id()
     parser = argparse.ArgumentParser(description="选技大乱斗 · 浮窗助手")
     parser.add_argument("--capture-key", default="Alt+C", help="识别快捷键，默认 Alt+C")
     parser.add_argument("--toggle-key", default="Alt+X", help="显示/隐藏快捷键，默认 Alt+X")

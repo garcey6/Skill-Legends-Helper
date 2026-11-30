@@ -218,4 +218,19 @@
   和中文 `echo` 行时出错，浮窗没有启动。批处理必须用 CRLF；启动器正文改为 ASCII，中文提示
   交给 Python 输出。`tests/test_launcher.py` 增加 CRLF 与无全角括号守卫。
 
+## 2026-11-30 品牌图标只有一个源图，exe/窗口/网页各走各的入口
+
+- **现象**：图标需求容易被理解成“要交很多张图”，实际应用图标只需要一张 1024×1024 RGBA
+  源图；但 exe 图标、Tk 窗口图标和网页 favicon 是三套加载路径，只换其中一个会看起来“没生效”。
+- **根因**：把“图标文件”当成“图标已接入”；PyInstaller `--icon` 只影响 exe/资源管理器，
+  `overrideredirect` 浮窗的 Tk 窗口图标要 `iconphoto`，任务栏分组还要 AppUserModelID；
+  网页 favicon 又由静态目录提供。
+- **正确做法**：源图只交付 `assets/brand/source.png`；由它生成一个七层 `app.ico`、一个
+  256×256 `window.png` 和 `static/favicon.png`。`tools/build_release.py` 传 `--icon`，
+  `Hud` 启动时 `iconphoto` 并保留 PhotoImage 引用，`agent.main` 设置
+  `XuanJi.Helper` AppUserModelID。生成物不手工改。
+- **证据**：`assets/brand/README.md`、`tests/test_brand_assets.py`、`tests/test_release.py`、
+  `app/overlay/hud.py`、`agent.py`、`static/index.html`。
+- **状态**：图标已接入并测试；启动画面仍未实现。
+
 ## 2026-11-21 “未核验”不是免责声明

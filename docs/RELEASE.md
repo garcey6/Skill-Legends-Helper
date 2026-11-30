@@ -80,7 +80,7 @@ Release 页面：<https://github.com/garcey6/Skill-Legends-Helper/releases>。
 
 ## 已知限制
 
-- 只构建 Windows x64；没有自动更新、安装器、代码签名。
+- 只构建 Windows x64；exe/窗口/网页图标已接入，启动画面、自动更新、安装器、代码签名未实现。
 - 首次启动可能被杀软误报，需要用户自行判断是否放行；不要为此关闭系统防护。
 - 识别仍只读屏幕像素，不读写游戏内存、不模拟输入；边界和风险见 [RISK](RISK.md)。
 - 发行包不含 `rapidocr_onnxruntime` 时仍可用字模兜底；构建机安装了它则会自动收集，包会明显变大。

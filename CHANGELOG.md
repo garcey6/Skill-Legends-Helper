@@ -7,6 +7,9 @@
 
 ### 新增
 
+- 品牌图标：`assets/brand/source.png` 作为唯一 1024×1024 RGBA 源图，生成七层
+  `app.ico` 与 256×256 `window.png`；PyInstaller 传入 `--icon`，Tk 浮窗设置
+  `iconphoto`，进程使用 `XuanJi.Helper` AppUserModelID；网页控制台增加同源 favicon。
 - 启动流程简化：`启动助手.bat` 直接启动浮窗，不再显示 1/2/3/4 模式菜单；浮窗右上角新增
   「设置 / 攻略库」按钮，按需打开本地网页的攻略编辑界面，启动时不再自动打开浏览器。
 - M1 静态回放：复用 `FrameSource` 增加 `CaptureSource` / `StaticFrameSource` 兼容别名，

@@ -25,6 +25,7 @@ SECTION_H = 336
 SCHOOLS_H = 150
 FOOTER_H = 30
 POSITION_PATH = BASE_DIR / "data" / "overlay_position.json"
+WINDOW_ICON_PATH = BASE_DIR / "assets" / "brand" / "window.png"
 BG = (14, 20, 28)
 PANEL = (20, 28, 38)
 PANEL_2 = (24, 33, 44)
@@ -427,6 +428,13 @@ class Hud:
         self.root.attributes("-topmost", True)
         self.root.attributes("-alpha", alpha)
         self.root.configure(bg="#0e141c", cursor="fleur")
+        # Keep a reference: Tk drops the icon if the PhotoImage is garbage-collected.
+        self._window_icon: Optional[tk.PhotoImage] = None
+        try:
+            self._window_icon = tk.PhotoImage(file=str(WINDOW_ICON_PATH))
+            self.root.iconphoto(True, self._window_icon)
+        except Exception:
+            self._window_icon = None
         # Canvas is a normal Tk drawing widget: it displays the rendered Pillow
         # card and reliably receives mouse events for dragging.
         self.canvas = tk.Canvas(self.root, bd=0, highlightthickness=0, bg="#0e141c", cursor="fleur")

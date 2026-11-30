@@ -24,14 +24,16 @@ def test_debug_off_adds_no_measurable_overhead_to_recognition():
     save (those are measured by the GUI smoke).  It answers the zero-overhead
     question for the recognition path: off must return before any debug work,
     and building a DebugFrame from the same recognition result must stay under
-    the 5% median budget.
+    the 5% median budget.  Only the debug build is timed on the "on" side so
+    scheduler noise from a second recognition does not hide the instrumentation
+    cost being measured.
     """
     cases = discover_cases()[:FIXTURE_LIMIT]
     assert len(cases) == FIXTURE_LIMIT
     assets = load_assets(use_ocr=True)
 
     off_samples = []
-    on_samples = []
+    build_samples = []
     for case in cases:
         size = None
         for _ in range(REPEATS):
@@ -42,16 +44,15 @@ def test_debug_off_adds_no_measurable_overhead_to_recognition():
             size = (int(window["client_w"]), int(window["client_h"]))
 
             started = time.perf_counter()
-            result = run_image(str(case.image_path), assets)
             build_debug_frame(result, assets["layout"], size)
-            on_samples.append(time.perf_counter() - started)
+            build_samples.append(time.perf_counter() - started)
 
     off_median = _median_ms(off_samples)
-    on_median = _median_ms(on_samples)
-    overhead = on_median / off_median - 1.0 if off_median else 0.0
+    build_median = _median_ms(build_samples)
+    overhead = build_median / off_median if off_median else 0.0
     print(
-        "[debug-benchmark] N=%d off_median=%.2fms on_median=%.2fms overhead=%.2f%%"
-        % (len(off_samples), off_median, on_median, overhead * 100.0)
+        "[debug-benchmark] N=%d off_median=%.2fms build_median=%.3fms overhead=%.2f%%"
+        % (len(off_samples), off_median, build_median, overhead * 100.0)
     )
     assert overhead < 0.05
 

@@ -43,7 +43,20 @@ python -c "import numpy, PIL, tkinter; print('依赖检查通过')"
 
 | 文件 | 用途 |
 | --- | --- |
-| `启动助手.bat` | 唯一入口：直接启动浮窗，不再显示模式菜单 |
+| 桌面「选技大乱斗助手」快捷方式 | 推荐；目标为 `pythonw.exe`，不显示控制台，带品牌图标 |
+| `启动助手.bat` | 调试或快捷方式失效时的入口；会显示控制台 |
+
+生成桌面快捷方式：
+
+```powershell
+python tools/create_shortcut.py
+```
+
+脚本默认指向源码 `agent.py`，图标为 `assets/brand/app.ico`。若要用打包后的 exe：
+
+```powershell
+python tools/create_shortcut.py --packaged dist\XuanJiHelper\XuanJiHelper.exe
+```
 
 需要网页攻略库时，点浮窗右上角「设置 / 攻略库」按钮；启动时不会自动打开浏览器。
 

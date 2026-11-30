@@ -233,4 +233,17 @@
   `app/overlay/hud.py`、`agent.py`、`static/index.html`。
 - **状态**：图标已接入并测试；启动画面仍未实现。
 
+## 2026-11-30 快捷方式不是“复制一个 exe”
+
+- **现象**：用户希望像 ok-ww 一样从桌面快捷方式启动；直接复制 `启动助手.bat` 仍会闪黑框，
+  且换机器后 `pythonw` 路径不同。
+- **根因**：`.bat` 只是控制台入口，不是桌面应用入口；快捷方式需要单独设置目标、参数、
+  工作目录和图标，且 `pythonw.exe` 不弹控制台。
+- **正确做法**：`tools/create_shortcut.py` 用 PowerShell `WScript.Shell` 生成 `.lnk`；
+  默认目标为当前解释器旁的 `pythonw.exe`，参数指向仓库的 `agent.py`，工作目录为仓库根，
+  图标为 `assets/brand/app.ico`；`--packaged` 可改为指向打包 exe。批处理保留为调试入口。
+- **证据**：`tools/create_shortcut.py`、`tests/test_shortcut.py`、
+  `C:\Users\garcey\Desktop\选技大乱斗助手.lnk`（目标/参数/工作目录/图标已核验）。
+- **状态**：已创建并测试；快捷方式不随仓库提交，换机器需重新运行脚本。
+
 ## 2026-11-21 “未核验”不是免责声明

@@ -26,6 +26,9 @@ python -m app --replay tests/fixtures/screenshots/draft001_1800x1118.png
 # M3 归一化标注（拖拽框，s 保存到同名 expected JSON）
 python tools/annotate_fixture.py --image tests/fixtures/screenshots/draft001_1800x1118.png
 
+# 生成桌面快捷方式（pythonw，无控制台；--packaged 指向打包 exe）
+python tools/create_shortcut.py
+
 # 从截图生成 fixture 草稿期望，修正标签后再提交
 python -m app --generate-expected D:\captures\draft_005.png --out tests/fixtures/expected
 
@@ -58,7 +61,7 @@ pytest 每次尾部打印 `holdout 用例数：N / 目标 10，缺口 N`；fixtu
 `[accuracy]` 汇总行同时输出 `schools_labeled=N/总组数` 和流派准确率，避免只看英雄名绿灯。
 `tests/test_debug_benchmark.py` 用 21 次真实 fixture A/B 测量关闭调试的代价；只构建
 `DebugFrame` 的插桩开销预算为 5% 中位数（不含调试窗口/截图/PNG 成本）。
-当前 pytest **178 项通过、3 项按环境跳过**（未装 RapidOCR 时）；`unittest` 入口 166 项通过、
+当前 pytest **182 项通过、3 项按环境跳过**（未装 RapidOCR 时）；`unittest` 入口 170 项通过、
 2 项跳过。安装 OCR 后条件用例会变化。
 fixtures 的图片与期望标签在 `tests/fixtures/`，现有 10 组；holdout 只保留引用，避免两套标签源。
 
@@ -185,6 +188,8 @@ CI 对固定验证集跑 `--min-cases 2`、对真实 holdout 跑 `--min-cases 8`
 │  ├─ validate_cases.py      # 两套验证图逐槽位检查
 │  ├─ run_accuracy.py        # 槽位/名字准确率与 P50/P95
 │  ├─ import_validation.py   # 真实截图登记进验证/holdout
+│  ├─ annotate_fixture.py    # 归一化标注真实图并写 expected JSON
+│  ├─ create_shortcut.py     # 生成桌面 .lnk（pythonw / 打包 exe）
 │  ├─ build_release.py       # one-folder PyInstaller 发行包
 │  └─ live_recognize.py      # 自动识别 CLI
 ├─ docs/

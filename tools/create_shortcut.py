@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import base64
+import os
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -19,6 +21,31 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_NAME = "选技大乱斗助手.lnk"
 ICON_PATH = ROOT / "assets" / "brand" / "app.ico"
 AGENT_PATH = ROOT / "agent.py"
+
+
+def icon_cache_path() -> Path:
+    """Return a stable icon path without spaces.
+
+    ``WScript.Shell`` does not honor an IconLocation whose directory contains
+    spaces (it falls back to the shortcut's generic icon). Keep the source in
+    the repo, copy it to a space-free user path for the shortcut.
+    """
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    candidate = base / "XuanJiHelper" / "app.ico"
+    if " " in str(candidate):
+        public = Path(os.environ.get("PUBLIC") or r"C:\Users\Public")
+        candidate = public / "XuanJiHelper" / "app.ico"
+    return candidate
+
+
+def install_icon(source: Path = ICON_PATH, *, destination: Optional[Path] = None) -> Path:
+    """Copy the brand icon to a path the shortcut shell can resolve."""
+    source = Path(source)
+    destination = Path(destination) if destination is not None else icon_cache_path()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if not destination.is_file() or destination.read_bytes() != source.read_bytes():
+        shutil.copyfile(source, destination)
+    return destination
 
 
 @dataclass(frozen=True)
@@ -81,6 +108,7 @@ def create_shortcut(spec: ShortcutSpec, *, desktop: Optional[Path] = None) -> Pa
     """Create the .lnk via WScript.Shell. Returns the shortcut path."""
     target = Path(desktop) / spec.name if desktop is not None else spec.desktop_path
     target.parent.mkdir(parents=True, exist_ok=True)
+    icon = install_icon(spec.icon) if spec.icon.is_file() else spec.icon
     script = "\n".join(
         [
             "$ws = New-Object -ComObject WScript.Shell",
@@ -88,7 +116,7 @@ def create_shortcut(spec: ShortcutSpec, *, desktop: Optional[Path] = None) -> Pa
             f"$link.TargetPath = {_ps_quote(spec.target)}",
             f"$link.Arguments = {_ps_quote(spec.arguments)}",
             f"$link.WorkingDirectory = {_ps_quote(spec.working_directory)}",
-            f"$link.IconLocation = {_ps_quote(spec.icon)} + ',0'",
+            f"$link.IconLocation = {_ps_quote(icon)} + ',0'",
             f"$link.Description = {_ps_quote(spec.description)}",
             f"$link.WindowStyle = {int(spec.window_style)}",
             "$link.Save()",
@@ -136,6 +164,7 @@ def main(argv=None) -> int:
     print(f"参数：{spec.arguments or '（无）'}")
     print(f"工作目录：{spec.working_directory}")
     print(f"图标：{spec.icon}")
+    print(f"快捷方式图标缓存：{icon_cache_path()}")
     if args.dry_run:
         return 0
     path = create_shortcut(spec, desktop=args.desktop)

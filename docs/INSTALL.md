@@ -52,7 +52,8 @@ python -c "import numpy, PIL, tkinter; print('依赖检查通过')"
 python tools/create_shortcut.py
 ```
 
-脚本默认指向源码 `agent.py`，图标为 `assets/brand/app.ico`。若要用打包后的 exe：
+脚本默认指向源码 `agent.py`，图标为 `assets/brand/app.ico`。Windows 不解析带空格的快捷方式图标路径，
+脚本会把图标复制到 `%LOCALAPPDATA%\XuanJiHelper\app.ico` 再写入 `.lnk`；无需手工处理。若要用打包后的 exe：
 
 ```powershell
 python tools/create_shortcut.py --packaged dist\XuanJiHelper\XuanJiHelper.exe

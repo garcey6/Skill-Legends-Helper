@@ -1,11 +1,18 @@
 """Desktop shortcut fields and safe dry-run behavior."""
 from __future__ import annotations
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from tools.create_shortcut import build_shortcut, main
+from tools.create_shortcut import (
+    build_shortcut,
+    icon_cache_path,
+    install_icon,
+    main,
+)
 
 
 class ShortcutSpecTest(unittest.TestCase):
@@ -60,6 +67,25 @@ class ShortcutSpecTest(unittest.TestCase):
         (self.root / "agent.py").unlink()
         with self.assertRaises(FileNotFoundError):
             build_shortcut(root=self.root)
+
+    def test_icon_cache_falls_back_when_localappdata_has_spaces(self) -> None:
+        with mock.patch.dict(
+            os.environ,
+            {
+                "LOCALAPPDATA": str(self.root / "with space"),
+                "PUBLIC": str(self.root / "public"),
+            },
+        ):
+            cache = icon_cache_path()
+        self.assertEqual(cache, self.root / "public" / "XuanJiHelper" / "app.ico")
+        self.assertNotIn(" ", str(cache))
+
+    def test_install_icon_copies_to_space_free_destination(self) -> None:
+        source = self.root / "assets" / "brand" / "app.ico"
+        destination = self.root / "cache" / "app.ico"
+        result = install_icon(source, destination=destination)
+        self.assertEqual(result, destination)
+        self.assertEqual(destination.read_bytes(), source.read_bytes())
 
 
 if __name__ == "__main__":

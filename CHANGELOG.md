@@ -14,6 +14,8 @@
   「设置 / 攻略库」按钮，按需打开本地网页的攻略编辑界面，启动时不再自动打开浏览器。
 - 桌面快捷方式：`python tools/create_shortcut.py` 生成「选技大乱斗助手」`.lnk`，目标为
   `pythonw.exe`，无控制台窗口，使用品牌图标；也支持 `--packaged` 指向打包 exe。
+- 修复快捷方式图标不显示：`app.ico` 改为 BMP 层导出，图标复制到无空格的用户目录后再写入
+  `.lnk`，避免 Windows 退回通用快捷方式图标。
 - M1 静态回放：复用 `FrameSource` 增加 `CaptureSource` / `StaticFrameSource` 兼容别名，
   新增 `python -m app --replay <截图>` 和 `--generate-expected`，fixtures 自动发现并逐条断言
   英雄、流派与可选置信度下限。

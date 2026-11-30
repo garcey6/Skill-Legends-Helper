@@ -1,6 +1,7 @@
 """Brand icon assets and their release integration."""
 from __future__ import annotations
 
+import struct
 import unittest
 from pathlib import Path
 
@@ -25,6 +26,17 @@ class BrandAssetsTest(unittest.TestCase):
     def test_ico_contains_every_windows_size(self) -> None:
         image = Image.open(BRAND / "app.ico")
         self.assertEqual(set(image.info["sizes"]), ICO_SIZES)
+
+    def test_ico_layers_are_bitmap_not_png(self) -> None:
+        data = (BRAND / "app.ico").read_bytes()
+        count = struct.unpack_from("<H", data, 4)[0]
+        self.assertEqual(count, len(ICO_SIZES))
+        for index in range(count):
+            entry = 6 + index * 16
+            size, offset = struct.unpack_from("<II", data, entry + 8)
+            self.assertNotEqual(data[offset : offset + 8], b"\x89PNG\r\n\x1a\n")
+            self.assertEqual(struct.unpack_from("<I", data, offset)[0], 40)
+            self.assertGreater(size, 0)
 
     def test_window_icon_uses_the_same_source(self) -> None:
         image = Image.open(BRAND / "window.png")

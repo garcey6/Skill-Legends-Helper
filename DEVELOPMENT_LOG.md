@@ -233,6 +233,20 @@
   `app/overlay/hud.py`、`agent.py`、`static/index.html`。
 - **状态**：图标已接入并测试；启动画面仍未实现。
 
+## 2026-11-30 快捷方式图标显示成白纸/通用箭头
+
+- **现象**：`.lnk` 的 `IconLocation` 已指向 `assets/brand/app.ico`，但资源管理器仍显示通用快捷方式图标。
+- **根因（两处）**：
+  1. Pillow 默认把 ICO 的每一层写成 PNG；Windows 资源管理器和 `System.Drawing.Icon` 对非 256 层的
+     PNG 编码支持不一致，读取失败后退回通用图标。导出必须加 `bitmap_format='bmp'`。
+  2. `WScript.Shell` 写入的 `IconLocation` 不会正确处理**带空格的目录**；项目路径
+     `C:\Users\garcey\Desktop\DSH project\...` 含空格，快捷方式解析图标失败。复制到无空格的用户目录后正常。
+- **正确做法**：`app.ico` 用 BMP 层导出；`tools/create_shortcut.py` 将图标复制到
+  `%LOCALAPPDATA%\XuanJiHelper\app.ico`（若路径仍含空格则退回 `%PUBLIC%\XuanJiHelper`），再写入 `.lnk`。
+- **证据**：`System.Drawing.Icon`/`SHGetFileInfo` 取出的快捷方式图标已显示人物；`tests/test_shortcut.py`、
+  `tests/test_brand_assets.py` 校验无空格缓存路径和 BMP 层。
+- **状态**：已修复并核验；`.lnk` 不随仓库提交。
+
 ## 2026-11-30 快捷方式不是“复制一个 exe”
 
 - **现象**：用户希望像 ok-ww 一样从桌面快捷方式启动；直接复制 `启动助手.bat` 仍会闪黑框，

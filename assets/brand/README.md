@@ -13,7 +13,15 @@
 重新生成：
 
 ```powershell
-python -c "from PIL import Image; from pathlib import Path; p=Path('assets/brand'); im=Image.open(p/'source.png').convert('RGBA'); im.resize((256,256), Image.LANCZOS).save(p/'window.png'); im.save(p/'app.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+python -c "from PIL import Image; from pathlib import Path; p=Path('assets/brand'); im=Image.open(p/'source.png').convert('RGBA'); im.resize((256,256), Image.LANCZOS).save(p/'window.png'); im.save(p/'app.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)], bitmap_format='bmp')"
 ```
+
+`bitmap_format='bmp'` 是必需的：Pillow 默认把每一层写成 PNG，Windows 资源管理器/`System.Drawing.Icon`
+可能读不了这种 ICO，快捷方式会退回通用图标。导出后再用 `System.Drawing.Icon` 或资源管理器缩略图确认
+能看到人物，而不是彩色噪点或白纸。
+
+桌面快捷方式不能直接引用本目录的 `app.ico`：`WScript.Shell` 会忽略带空格的 `IconLocation`。
+`tools/create_shortcut.py` 会把图标复制到无空格的用户目录（默认
+`%LOCALAPPDATA%\XuanJiHelper\app.ico`）再写入 `.lnk`。
 
 约束：不要提交带有小字、非方形画布或 JPEG 压缩痕迹的图标；不要把游戏内英雄/卡牌素材混进品牌图标目录。

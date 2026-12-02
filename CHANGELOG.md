@@ -5,6 +5,16 @@
 
 ## [Unreleased]
 
+### 计划中
+
+- 为 hd / fhd / qhd 重新采样独立模板，而不是共用 1800px 参考模板。
+- 真实帧 holdout 扩到 50–100 组不同窗口、亮度、英雄数量；30 组时重新校准
+  `FULL_NAME_MIN_SCORE` / `FULL_NAME_MIN_MARGIN`。
+- `run_count` 期望值断言与浮窗遮挡 fixture 纳入回归网；7 组未核对流派保持 `null`。
+- 代码签名、安装器与自动更新。
+
+## [0.3.0] - 2026-12-02
+
 ### 新增
 
 - 品牌图标：`assets/brand/source.png` 作为唯一 1024×1024 RGBA 源图，生成七层
@@ -33,6 +43,8 @@
 
 ### 修复
 
+- 桌面快捷方式改用明文 PowerShell `-Command`，不再使用 `-EncodedCommand` +
+  `-ExecutionPolicy Bypass` 组合，降低 EDR/杀软误报面；图标缓存逻辑保留。
 - 实时探针比较忽略浮窗覆盖的图标区域（`roi_overlap_rects` + `diff_ratio_masked`）；
   浮窗压住图标条时不再被误判为换人，避免反复隐藏/恢复造成频闪。合成遮挡测试覆盖
   “只有浮窗区域变化时只抓取一次”。
@@ -45,6 +57,9 @@
 
 ### 文档
 
+- 新增 [ART_ASSETS](docs/ART_ASSETS.md) 与 ADR-013：品牌源图由项目所有者用 AI 生成、按 MIT
+  分发；1024 源图不进入发行包，只有图标/窗口图标/favicon 随包。`data/art` 的游戏素材不在
+  该授权范围内，仍按非官方粉丝工具边界处理。
 - 新增项目基建六件套：`PRD.md`、`RULES.md`、`ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、
   `PLAN.md`、`ADR.md`；明确系统推荐与用户预设的边界、数据/资产契约、验收门槛阶梯和
   “未核验”状态规则。
@@ -65,15 +80,6 @@
   流派标注覆盖（当前 3/10）；新增 `--max-p95-ms`，CI 用 1000ms 预算盯住兜底链路的尾延迟。
 - 新增 `requirements-dev.txt`（继承运行时依赖，精确锁定 `pytest==9.2.0`）；CI 分两步安装
   运行时/开发依赖并改用 pytest；PyInstaller 显式排除 pytest 与测试目录。
-
-### 计划中
-
-- M3 归一化标注：按 ADR-012 扩展 `tests/fixtures/expected/*.json` 的可选 `annotation`，
-  保持 expected 为唯一标注源，并用同一批 fixtures 做跨分辨率断言。
-- 真实帧 holdout 已达 10 组，继续扩到 50–100 组不同窗口、亮度、英雄数量；30 组时重新校准
-  `FULL_NAME_MIN_SCORE` / `FULL_NAME_MIN_MARGIN`。
-- 为 hd / fhd / qhd 重新采样独立模板，而不是共用 1800px 参考模板。
-- 代码签名、安装器与自动更新。
 
 ## [0.2.3] - 2026-11-19
 

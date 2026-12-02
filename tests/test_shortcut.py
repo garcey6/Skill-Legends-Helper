@@ -87,6 +87,13 @@ class ShortcutSpecTest(unittest.TestCase):
         self.assertEqual(result, destination)
         self.assertEqual(destination.read_bytes(), source.read_bytes())
 
+    def test_powershell_uses_plain_command_not_encoded_command(self) -> None:
+        source = Path(__file__).resolve().parent.parent / "tools" / "create_shortcut.py"
+        text = source.read_text(encoding="utf-8")
+        self.assertNotIn("-EncodedCommand", text)
+        self.assertNotIn("-ExecutionPolicy", text)
+        self.assertIn('"-Command"', text)
+
 
 if __name__ == "__main__":
     unittest.main()

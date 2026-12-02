@@ -19,8 +19,8 @@ dist/
 │  ├─ XuanJiHelper.exe
 │  ├─ release.json
 │  └─ _internal/            # Python 运行时 + data/ + static/
-└─ XuanJiHelper-0.2.3-windows-x64.zip
-└─ XuanJiHelper-0.2.3-windows-x64.zip.sha256
+└─ XuanJiHelper-0.3.0-windows-x64.zip
+└─ XuanJiHelper-0.3.0-windows-x64.zip.sha256
 ```
 
 先看会打包哪些文件、是否混入本地状态：
@@ -35,13 +35,15 @@ python -X utf8 tools/build_release.py --dry-run
 
 - `data/` 下的英雄、卡牌、规则、攻略、立绘、识别模板；
 - `static/` 网页控制台；
-- `README.md`、`LICENSE`、`CHANGELOG.md`、`docs/USER_GUIDE.md`、`docs/RISK.md` 等文档。
+- `README.md`、`LICENSE`、`CHANGELOG.md`、`docs/USER_GUIDE.md`、`docs/RISK.md`、
+  `docs/ART_ASSETS.md` 等文档；品牌图标只带 `app.ico`、`window.png` 和网页 favicon。
 
 **永不打包**：
 
 - `data/settings.json`（可能含 AI Key）；
 - `data/server_url.txt`、`data/overlay_position.json`、`data/meta_stats.json`；
 - `data/captures/`、`data/uploads/`、`data/source/`；
+- `assets/brand/source.png`（1024 源图只用于再生成，exe 图标已内嵌）；
 - `samples/`、`tests/`、`docs/superpowers/`、`.git/`；
 - 构建机上的临时环境（`.buildtools`、`.venv`）。
 
@@ -56,8 +58,8 @@ python -X utf8 tools/build_release.py --dry-run
 5. 用 `.sha256` 核对 zip：
 
 ```powershell
-Get-FileHash .\XuanJiHelper-0.2.3-windows-x64.zip -Algorithm SHA256
-Get-Content .\XuanJiHelper-0.2.3-windows-x64.zip.sha256
+Get-FileHash .\XuanJiHelper-0.3.0-windows-x64.zip -Algorithm SHA256
+Get-Content .\XuanJiHelper-0.3.0-windows-x64.zip.sha256
 ```
 
 ## 发布到 GitHub Releases
@@ -65,13 +67,13 @@ Get-Content .\XuanJiHelper-0.2.3-windows-x64.zip.sha256
 `.github/workflows/release.yml` 在推送 `v*` 标签时构建 Windows x64 包，并自动创建 Release、上传 zip 与 SHA256：
 
 ```powershell
-git tag v0.2.3
-git push origin v0.2.3
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 Release 页面：<https://github.com/garcey6/Skill-Legends-Helper/releases>。
 
-手工发布时上传 `dist/XuanJiHelper-0.2.3-windows-x64.zip` 和同名 `.sha256`，发布说明至少写清：
+手工发布时上传 `dist/XuanJiHelper-0.3.0-windows-x64.zip` 和同名 `.sha256`，发布说明至少写清：
 
 - 这是 Windows x64 免安装包，解压后运行 `XuanJiHelper.exe`；
 - exe 未签名，首次启动可能触发 SmartScreen/杀软误报，是否放行由用户判断；

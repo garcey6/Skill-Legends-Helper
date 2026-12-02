@@ -8,7 +8,6 @@ install.
 from __future__ import annotations
 
 import argparse
-import base64
 import os
 import shutil
 import subprocess
@@ -123,16 +122,13 @@ def create_shortcut(spec: ShortcutSpec, *, desktop: Optional[Path] = None) -> Pa
             f"Write-Output {_ps_quote(target)}",
         ]
     )
-    encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
     completed = subprocess.run(
         [
             "powershell",
             "-NoProfile",
             "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-EncodedCommand",
-            encoded,
+            "-Command",
+            script,
         ],
         capture_output=True,
         text=True,

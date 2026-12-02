@@ -4,19 +4,29 @@
 
 ## 3 步开始
 
-1. 双击桌面上的「选技大乱斗助手」快捷方式，屏幕上直接出现「浮窗已就绪」卡片，无需选择模式。
-   首次使用可运行 `python tools/create_shortcut.py` 生成该快捷方式（指向 `pythonw.exe`，不带控制台窗口）。
-2. 把游戏设为「无边框全屏」或窗口化，进入开局选人界面。
-3. 等英雄名牌和底部 8 个书包图标稳定出现，浮窗会自动给出推荐；想立即重算可按 `Alt+C`。
+### 下载版（推荐，免安装）
+
+1. 从 [GitHub Releases](https://github.com/garcey6/Skill-Legends-Helper/releases/latest) 下载
+   `XuanJiHelper-*-windows-x64.zip`，解压到普通目录（不要放 `Program Files`）。
+2. 双击解压目录里的 `XuanJiHelper.exe`；需要桌面入口时，右键 exe →「发送到」→「桌面快捷方式」。
+3. 把游戏设为「无边框窗口」或窗口化，进入选人界面，浮窗会自动给出推荐；想立即重算按 `Alt+C`。
+
+下载版不需要 Python，也不需要运行仓库里的任何 `tools/` 脚本。
+
+### 源码运行
+
+1. 在仓库根目录执行 `python -m pip install -r requirements.txt`。
+2. 双击 `启动助手.bat`（源码运行的第一入口，会显示控制台和依赖提示）。
+3. 需要无控制台窗口时，再运行 `python tools/create_shortcut.py` 生成桌面快捷方式。
 
 快捷键被占用会自动换，以控制台和浮窗显示的为准。`Alt+X` 隐藏/显示，`Alt+D` 调试浮层，
 `Ctrl+Alt+Q` 退出。
 
 > 独占全屏会黑屏或盖不住浮窗，这是 Windows 限制；改成无边框窗口即可。
 
-## 下载免安装版
+## 下载与校验
 
-不想装 Python 时，从 [GitHub Releases](https://github.com/garcey6/Skill-Legends-Helper/releases/latest) 下载 `XuanJiHelper-*-windows-x64.zip`，解压后双击 `XuanJiHelper.exe`；同目录的 `.sha256` 用于校验。仅支持 Windows x64，exe 未签名，首次运行可能触发 SmartScreen 或杀软误报，是否放行请自行判断。构建细节见 [RELEASE](docs/RELEASE.md)。
+从 [GitHub Releases](https://github.com/garcey6/Skill-Legends-Helper/releases/latest) 下载 `XuanJiHelper-*-windows-x64.zip`，同目录的 `.sha256` 用于校验。仅支持 Windows x64，exe 未签名，首次运行可能触发 SmartScreen 或杀软误报，是否放行请自行判断。构建细节见 [RELEASE](docs/RELEASE.md)。
 
 <a href="docs/overlay-demo.jpg"><img src="docs/overlay-demo.jpg" alt="浮窗效果（示例画面）" width="720"></a>
 
@@ -45,7 +55,7 @@
 
 ### 网页控制台
 
-双击桌面快捷方式后，点浮窗右上角「设置 / 攻略库」按钮，即可直接打开本地网页的攻略编辑界面。可以编辑攻略、上传截图手动修正、学习新英雄头像，以及配置可选的 AI 点评。
+浮窗启动后，点右上角「设置 / 攻略库」按钮，即可直接打开本地网页的攻略编辑界面。可以编辑攻略、上传截图手动修正、学习新英雄头像，以及配置可选的 AI 点评。
 
 ### 攻略库
 
@@ -96,6 +106,7 @@
 | [RELEASE](docs/RELEASE.md) | 构建免安装发行包 |
 | [ROADMAP](docs/ROADMAP.md) | 后续可以扩展的方向 |
 | [DATA_SOURCES](docs/DATA_SOURCES.md) | 数据表、图片素材、社区来源与致谢 |
+| [ART_ASSETS](docs/ART_ASSETS.md) | 品牌图标来源、AI 生成授权、发行包排除范围 |
 
 ### 攻略知识库
 

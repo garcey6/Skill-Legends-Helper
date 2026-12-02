@@ -207,6 +207,27 @@
 - **证据**：`tests/fixtures/expected/`、`app/vision/annotation.py`、`tools/annotate_fixture.py`、
   `app/replay.py`、`tests/test_annotation.py`、`tests/test_replay.py`、`PLAN.md` M3。
 
+## ADR-013 品牌图标使用项目所有者提供的 AI 生成源图
+
+- **日期**：2026-12-02
+- **状态**：已接受
+- **背景**：2026-12-02 复核指出，`assets/brand/source.png` 是具象人物图，并随发行包分发；此前没有记录
+  作者、生成方式和是否基于游戏素材，构成发布前的版权风险。项目所有者确认：图由其本人使用 AI 图像工具
+  生成，可以自行使用并随项目分发。
+- **决策**：接受 `assets/brand/source.png` 作为品牌源图；由它派生的 `app.ico`、`window.png`、
+  `static/favicon.png` 按 MIT 随项目分发，不要求额外署名。来源记录在
+  [`docs/ART_ASSETS.md`](docs/ART_ASSETS.md)。1024 源图**不进入发行包**，只保留在源码仓库用于再生成；
+  exe 图标在构建时已嵌入，运行时只需要 `window.png` 和 favicon。
+- **范围**：本 ADR 只覆盖 `assets/brand/` 与 `static/favicon.png`。`data/art/` 中的游戏立绘、
+  `data/recognize/` 模板和 PR#1 外部投稿不因本 ADR 被重新授权；它们仍按 [RISK](docs/RISK.md) 的
+  非官方粉丝工具边界处理。
+- **备选**：继续保留 1024 源图并随包分发；改用几何字标；撤掉所有品牌图标。选择接受 AI 源图，因为
+  项目所有者已确认可自行使用，且源图不进入发行包后暴露面已缩小。
+- **后果**：品牌图标风险关闭，但 `data/art/` 的合规问题仍是独立挂账；若未来来源证据变化，改用
+  无版权风险的几何字标并更新本 ADR。发行包需要显式排除 `assets/brand/source.png`，并保留测试。
+- **证据**：`docs/ART_ASSETS.md`、`tools/build_release.py`、`tests/test_release.py`、
+  `assets/brand/README.md`、`tests/test_brand_assets.py`。
+
 ## 决策索引
 
 | 编号 | 主题 | 状态 |
@@ -223,3 +244,4 @@
 | ADR-010 | M2 调试浮层：Tkinter + 只读 DebugFrame | 已接受 |
 | ADR-011 | 字模 top5 漏字时闭集全名兜底 | 已接受 |
 | ADR-012 | fixture expected JSON 承载归一化标注，唯一来源 | 已接受 |
+| ADR-013 | 品牌图标使用项目所有者提供的 AI 生成源图 | 已接受 |

@@ -32,10 +32,13 @@ class ReleaseFilesTest(unittest.TestCase):
             "data/source/raw.xlsx",
             "static/index.html",
             "assets/brand/app.ico",
+            "assets/brand/window.png",
+            "assets/brand/source.png",
             "README.md",
             "LICENSE",
             "CHANGELOG.md",
             "docs/USER_GUIDE.md",
+            "docs/ART_ASSETS.md",
             "docs/superpowers/plans/ignored.md",
             "samples/draft_001.png",
             "tests/test_x.py",
@@ -58,11 +61,14 @@ class ReleaseFilesTest(unittest.TestCase):
         self.assertIn("data/guides/demo.md", names)
         self.assertIn("static/index.html", names)
         self.assertIn("assets/brand/app.ico", names)
+        self.assertIn("assets/brand/window.png", names)
+        self.assertIn("docs/ART_ASSETS.md", names)
         self.assertIn("README.md", names)
         self.assertIn("LICENSE", names)
         self.assertIn("docs/USER_GUIDE.md", names)
 
         for forbidden in (
+            "assets/brand/source.png",
             "data/settings.json",
             "data/server_url.txt",
             "data/overlay_position.json",

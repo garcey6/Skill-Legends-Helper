@@ -43,7 +43,8 @@ DATA_FORBIDDEN_DIRS = {
     "data/__pycache__",
 }
 TOP_LEVEL_FILES = ("README.md", "LICENSE", "CHANGELOG.md")
-DOC_FILES = ("USER_GUIDE.md", "RISK.md", "DEVELOPMENT.md", "HOLDOUT.md", "RELEASE.md", "ROADMAP.md")
+DOC_FILES = ("USER_GUIDE.md", "RISK.md", "ART_ASSETS.md", "DEVELOPMENT.md", "HOLDOUT.md", "RELEASE.md", "ROADMAP.md")
+BRAND_SOURCE = "assets/brand/source.png"
 
 
 @dataclass(frozen=True)
@@ -92,7 +93,10 @@ def collect_release_files(root: Path = ROOT) -> List[ReleaseFile]:
     assets_root = root / "assets"
     if assets_root.is_dir():
         for path in _walk_files(assets_root):
-            collected.append(ReleaseFile(path, path.relative_to(root).as_posix()))
+            relative = path.relative_to(root)
+            if relative.as_posix() == BRAND_SOURCE:
+                continue
+            collected.append(ReleaseFile(path, relative.as_posix()))
 
     for name in TOP_LEVEL_FILES:
         path = root / name

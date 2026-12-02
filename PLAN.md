@@ -7,8 +7,8 @@
 
 | 项目 | 当前值 | 说明 |
 | --- | --- | --- |
-| 主线版本 | `v0.2.3` | 已发布 GitHub Release |
-| 测试 | 185 项通过，3 项按环境跳过 | pytest；安装 RapidOCR/OpenCV 后数量变化 |
+| 主线版本 | `v0.3.0` | 待发布 GitHub Release |
+| 测试 | 186 项通过，3 项按环境跳过 | pytest；安装 RapidOCR/OpenCV 后数量变化 |
 | 固定验证集 | 2 例 | `samples/validation/meta.json` |
 | fixture 回放 | 10 例 | `tests/fixtures/`；目标 10 已达成 |
 | 真实帧 holdout | 10 组 | `samples/validation/holdout/meta.json`；C 已作为真实失败样本入库 |
@@ -52,6 +52,9 @@
       最小 run 宽按 `base_run_w * client_w / reference_width` 缩放，去掉 2560 宽下的细碎高光/文字 run。
 - [ ] 模板分组真正按分辨率重采，各自拥有独立模板文件；未覆盖宽度显式回退 `hd`
       并打印警告。
+- [ ] `run_count` 期望值断言：把“图标条 run 数 = 8”写成回归断言，并把浮窗遮挡 fixture
+      纳入同一组回归网（当前只有掩码比较测试，不等价于 run_count 断言）。
+- [ ] 7 组未人工核对流派的 holdout 保持 `null`，不猜填；如需关闭覆盖缺口，先补人工标注。
 - [ ] 在独立模板完成前，不对外宣称“已针对 4K 校准”。
 - [ ] **阈值重校准**：真实帧样本达到 30 组时重新标定 `FULL_NAME_MIN_SCORE` /
       `FULL_NAME_MIN_MARGIN`，记录 before/after；不得用当前 10 组反推“100% 通用”。
@@ -94,7 +97,10 @@ pytest 每次输出 fixture 数/目标 10/缺口；fixture 阈值只能随样本
 - [x] `v0.2.3` GitHub Release。
 - [x] 桌面快捷方式（`pythonw.exe` + 品牌图标，无控制台窗口）。
 - [x] 多尺寸 `app.ico`、窗口/任务栏图标、网页 favicon。
+- [x] 品牌图标来源 ADR-013：项目所有者 AI 生成、按 MIT 分发；1024 源图不进发行包。
+- [ ] `v0.3.0` GitHub Release（含 M1/M2/M3、启动流程、图标与快捷方式修复）。
 - [ ] 启动画面。
+- [ ] `data/art/` 游戏素材与 PR#1 外部投稿的来源清点/合规决策（品牌图标 ADR-013 不覆盖它们）。
 - [ ] 代码签名或安装器（未决定，未核验）。
 - [ ] 自动更新（明确不在当前范围）。
 

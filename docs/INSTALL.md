@@ -41,12 +41,20 @@ python -c "import numpy, PIL, tkinter; print('依赖检查通过')"
 
 ## 启动方式
 
+### 发布包（下载版）
+
+从 Releases 下载 `XuanJiHelper-*-windows-x64.zip`，解压到普通目录，双击 `XuanJiHelper.exe` 即可。
+发布包已带 Python、依赖和图标，不需要安装 Python；需要桌面入口时，右键 exe →「发送到」→「桌面快捷方式」。
+`tools/` 不随发布包分发，下载版不要执行 `tools/create_shortcut.py`。
+
+### 源码运行
+
 | 文件 | 用途 |
 | --- | --- |
-| 桌面「选技大乱斗助手」快捷方式 | 推荐；目标为 `pythonw.exe`，不显示控制台，带品牌图标 |
-| `启动助手.bat` | 调试或快捷方式失效时的入口；会显示控制台 |
+| `启动助手.bat` | **第一入口**；会显示控制台，缺少 numpy/Pillow/tkinter 时给出提示 |
+| 桌面「选技大乱斗助手」快捷方式 | 可选；目标为 `pythonw.exe`，不显示控制台，带品牌图标 |
 
-生成桌面快捷方式：
+先安装依赖（见上一节），再双击 `启动助手.bat`。需要无控制台窗口时，生成桌面快捷方式：
 
 ```powershell
 python tools/create_shortcut.py

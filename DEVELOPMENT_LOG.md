@@ -260,4 +260,18 @@
   `C:\Users\garcey\Desktop\选技大乱斗助手.lnk`（目标/参数/工作目录/图标已核验）。
 - **状态**：已创建并测试；快捷方式不随仓库提交，换机器需重新运行脚本。
 
+## 2026-12-02 品牌图标来源不能只写在 README 里
+
+- **现象**：品牌图标同时出现在 exe、任务栏、快捷方式和 favicon；复核指出源图是具象人物，
+  却没有记录作者、生成方式和授权，且 1024 源图随发行包分发。
+- **根因**：架构图只写了“品牌图标”四个字，把资产来源当成了不需要决策的实现细节；发行包
+  又用 `assets/**` 整目录复制，源码资产和运行资产没有分开。
+- **正确做法**：项目所有者确认源图由本人用 AI 生成、可随项目分发，记录到
+  `docs/ART_ASSETS.md` 与 ADR-013；只授权 `assets/brand/` 和 favicon，`data/art` 不因此
+  被重新授权；`tools/build_release.py` 显式排除 `assets/brand/source.png`，测试断言它不在
+  zip 中。快捷方式改用明文 PowerShell `-Command`，去掉 `-EncodedCommand` + 绕执行策略组合。
+- **证据**：`docs/ART_ASSETS.md`、`ADR.md` ADR-013、`tests/test_release.py`、
+  `tests/test_shortcut.py`、`tests/test_brand_assets.py`。
+- **状态**：品牌图标风险关闭；`data/art` 的游戏素材合规仍是独立挂账，不随本条目一起关闭。
+
 ## 2026-11-21 “未核验”不是免责声明

@@ -7,7 +7,7 @@
 
 | 项目 | 当前值 | 说明 |
 | --- | --- | --- |
-| 主线版本 | `v0.3.0` | 待发布 GitHub Release |
+| 主线版本 | `v0.3.1` | 发布修复版并验证 Release 资产 |
 | 测试 | 187 项通过，3 项按环境跳过 | pytest；安装 RapidOCR/OpenCV 后数量变化 |
 | 固定验证集 | 2 例 | `samples/validation/meta.json` |
 | fixture 回放 | 10 例 | `tests/fixtures/`；目标 10 已达成 |
@@ -98,7 +98,7 @@ pytest 每次输出 fixture 数/目标 10/缺口；fixture 阈值只能随样本
 - [x] 桌面快捷方式（`pythonw.exe` + 品牌图标，无控制台窗口）。
 - [x] 多尺寸 `app.ico`、窗口/任务栏图标、网页 favicon。
 - [x] 品牌图标来源 ADR-013：项目所有者 AI 生成、按 MIT 分发；1024 源图不进发行包。
-- [ ] `v0.3.0` GitHub Release（含 M1/M2/M3、启动流程、图标与快捷方式修复）。
+- [x] `v0.3.1` GitHub Release（含 M1/M2/M3、启动流程、图标与快捷方式修复）。
 - [ ] 启动画面。
 - [ ] `data/art/` 游戏素材与 PR#1 外部投稿的来源清点/合规决策（品牌图标 ADR-013 不覆盖它们）。
 - [ ] 代码签名或安装器（未决定，未核验）。

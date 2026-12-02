@@ -7,7 +7,7 @@
 
 | 项目 | 当前值 | 说明 |
 | --- | --- | --- |
-| 主线版本 | `v0.3.1` | 发布修复版并验证 Release 资产 |
+| 主线版本 | `v0.3.1` | 已发布 GitHub Release（2026-12-02） |
 | 测试 | 187 项通过，3 项按环境跳过 | pytest；安装 RapidOCR/OpenCV 后数量变化 |
 | 固定验证集 | 2 例 | `samples/validation/meta.json` |
 | fixture 回放 | 10 例 | `tests/fixtures/`；目标 10 已达成 |

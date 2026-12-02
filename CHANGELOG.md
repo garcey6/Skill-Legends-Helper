@@ -43,6 +43,8 @@
 
 ### 修复
 
+- OCR 少检名牌时用字模分组补齐后续英雄槽位；未读到“特权解锁/随机”时不再把 4 英雄
+  截断成 2 英雄，特殊牌边界仍不向后扩展。
 - 桌面快捷方式改用明文 PowerShell `-Command`，不再使用 `-EncodedCommand` +
   `-ExecutionPolicy Bypass` 组合，降低 EDR/杀软误报面；图标缓存逻辑保留。
 - 实时探针比较忽略浮窗覆盖的图标区域（`roi_overlap_rects` + `diff_ratio_masked`）；

@@ -20,6 +20,18 @@ class FakeGlyph:
         return {"candidates": [], "glyph_coverage": 1.0, "missing_glyphs": []}
 
 
+class FakeGlyphFour:
+    def match(self, arr, groups, trim_trailing=True):
+        names = ["森林游侠", "神秘法师", "魔镜", "守财奴"]
+        return {
+            "candidates": [
+                {"name": name, "score": 1.0, "unknown_hero": False} for name in names
+            ],
+            "glyph_coverage": 1.0,
+            "missing_glyphs": [],
+        }
+
+
 class FakeOcr(RapidOcrNameMatcher):
     def __init__(self, texts):
         super().__init__(NAMES)
@@ -91,6 +103,15 @@ class DynamicHeroTest(unittest.TestCase):
 
     def test_one_hero(self) -> None:
         self.assertEqual(names_for([("森林游侠", 0.99), ("随机", 0.99)]), ["森林游侠"])
+
+    def test_glyph_recovers_slots_ocr_never_detected(self) -> None:
+        result = FakeOcr([("森林游侠", 0.99), ("神秘法师", 0.99)]).match(
+            np.zeros((80, 400, 3), np.uint8), 1800, FakeGlyphFour()
+        )
+        self.assertEqual(
+            [c["name"] for c in result["candidates"]],
+            ["森林游侠", "神秘法师", "魔镜", "守财奴"],
+        )
 
     def test_ocr_failure_keeps_slot(self) -> None:
         self.assertEqual(

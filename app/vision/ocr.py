@@ -233,13 +233,34 @@ class RapidOcrNameMatcher:
                         "ocr_text": "",
                     }
                 )
-        elif any(not c.get("name") for c in candidates):
+        elif (not boundary_known and len(candidates) < MAX_HEROES) or any(
+            not c.get("name") for c in candidates
+        ):
+            # OpenCV plate detection can miss the last stone plaques on wide
+            # screenshots.  OCR only reports the plates it detected, so glyph
+            # groups must be allowed to extend the candidate list; otherwise a
+            # four-hero draft is silently truncated to two.  A readable special
+            # plate still defines a hard boundary and is never extended past.
             glyph = glyph_matcher.match(
                 nameplates,
                 self._glyph_groups(nameplates, client_w),
                 trim_trailing=False,
             )
-            for index, fallback in enumerate(glyph.get("candidates", [])):
+            glyph_candidates = glyph.get("candidates", [])
+            if not boundary_known:
+                while len(candidates) < min(len(glyph_candidates), MAX_HEROES):
+                    index = len(candidates)
+                    candidates.append(
+                        {
+                            "slot": index,
+                            "name": None,
+                            "score": 0.0,
+                            "unknown_hero": False,
+                            "source": None,
+                            "ocr_text": "",
+                        }
+                    )
+            for index, fallback in enumerate(glyph_candidates):
                 if index >= len(candidates):
                     break
                 if candidates[index].get("name"):

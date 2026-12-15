@@ -10,7 +10,7 @@
 - **live-capture 线程**：探针、ROI 抓帧、多帧中位数、稳定门；唯一持有 GDI 资源的线程。
 - **live-recognition 线程**：色度流派匹配、RapidOCR 英雄名 + 字模兜底、推荐打分；纯 CPU，不抓帧。
 - **热键线程**：`RegisterHotKey` 消息循环，把 `Alt+C / Alt+X / Ctrl+Alt+Q` 投递到队列。
-- **HTTP 线程**：本地网页控制台，与浮窗共用同一进程和攻略库。
+- **HTTP 线程**：本地网页控制台，通过 `app.runtime.Runtime` 与浮窗共用识别器和推荐引擎。`app.web` 负责请求与展示数据，`app.server` 负责本地端口和服务生命周期。
 
 采集线程和识别线程之间用长度上限 2 的队列传 `uint8` ROI 数组；满了丢最旧。结果通过线程安全队列交给 Tk 主线程，`Alt+C` 只是给采样器一个强制重算信号。
 
@@ -76,7 +76,7 @@
 - 用 Tk `Canvas` 显示 Pillow 图片并接收鼠标事件，整张卡片可拖动。
 - 窗口置顶；扩展样式为 `WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED`。
 - 为了支持拖动，默认**不使用** `WS_EX_TRANSPARENT`；浮窗会接收鼠标，但 `WS_EX_NOACTIVATE` 保证不抢游戏焦点。
-- 拖动结束把左上角写入 `data/overlay_position.json`；启动和每次显示时读取并按显示器工作区裁剪。
+- 拖动结束把左上角写入 `%APPDATA%\SkillLegendsHelper\overlay_position.json`；启动和每次显示时读取并按显示器工作区裁剪。
 
 ## 本地 HTTP / API
 

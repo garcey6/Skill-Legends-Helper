@@ -49,7 +49,7 @@ def test_each_guide_reaches_recommendation():
 
 
 def test_search_deduplicates_terms_and_falls_back_to_global():
-    guides = load_guides()
+    guides = load_guides(bundled_only=True)
     idx = GuideIndex({"神秘法师": guides["神秘法师"]})
     expected = idx.search("能量回复 大招")
     assert expected
@@ -84,7 +84,7 @@ def test_guide_references_match_published_anchors():
     index = json.loads((DATA / "wiki_index.json").read_text("utf-8"))
     plans = json.loads((DATA / "curated_plans.json").read_text("utf-8"))["plans"]
     cards = json.loads((DATA / "cards.json").read_text("utf-8"))["cards"]
-    guides = load_guides()
+    guides = load_guides(bundled_only=True)
     for plan in plans:
         body = guides[plan["hero"]].body
         assert plan["mechanic"] in index["mechanics"]

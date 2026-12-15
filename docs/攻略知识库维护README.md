@@ -4,6 +4,8 @@
 
 阅读入口：[全英雄构筑速查](全英雄构筑速查.md)、[网站版与浮窗完整教程](网站版与浮窗助手版完整教程.md)、[规则核对](规则与数据核对.md)、[社区来源及版本差异](社区来源与版本差异.md)。
 
+网页编辑只更新 `%APPDATA%\SkillLegendsHelper\guides` 下的个人攻略。要更新随包内容，请维护生成器输入，运行生成脚本和 `python tools/verify_guides.py`。校验器跳过个人稿，使用 `requirements-dev.txt` 中的 `openpyxl` 核对原表。
+
 ## 文件职责
 
 |文件或目录|用途|

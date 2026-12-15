@@ -8,7 +8,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..config import HEROES_PATH, SCHOOLS_PATH, load_json
+from ..config import SCHOOLS_PATH, load_json, state_file
+from ..roster import load_heroes
 from .cards import load_cards, pick_core_cards
 from .guides import load_guides
 from .index import GuideIndex
@@ -38,15 +39,14 @@ class Advisor:
         school_data = load_json(SCHOOLS_PATH, {}) or {}
         self.schools = school_data.get("schools", [])
         self.school_by_id = {s["id"]: s for s in self.schools}
-        hero_data = load_json(HEROES_PATH, {}) or {}
-        self.heroes = hero_data.get("heroes", [])
+        self.heroes = load_heroes()
         self.hero_by_name = {h["name"]: h for h in self.heroes}
         guides = load_guides()
         if guides != self.guides:
             self.index = GuideIndex(guides)
             self.guides = guides
         self.cards = load_cards()
-        self.stats = (load_json(HEROES_PATH.parent / "meta_stats.json", {}) or {}).get("heroes", {})
+        self.stats = (load_json(state_file("meta_stats.json"), {}) or {}).get("heroes", {})
 
     # ------------------------------------------------------------------ utils
     def resolve_hero(self, name: str) -> Tuple[Optional[Dict[str, Any]], str]:
@@ -314,20 +314,13 @@ class Advisor:
             return "medium"
         return "low"
 
-    def recommend(self, hero_names: List[str], enabled: List[str], banned: List[str]) -> Dict[str, Any]:
-        enabled = [s for s in dict.fromkeys(enabled) if s in self.school_by_id]
-        banned = [s for s in dict.fromkeys(banned) if s in self.school_by_id and s not in enabled]
-        confirmed = {self._school(s)["name"] for s in enabled}
-        if len(enabled) + len(banned) != 13:
-            # keep it robust: fill missing ids so the environment block still renders
-            missing = [s["id"] for s in self.schools if s["id"] not in enabled and s["id"] not in banned]
-            if len(enabled) < 8:
-                enabled += missing[: 8 - len(enabled)]
-            banned = [s["id"] for s in self.schools if s["id"] not in enabled]
-
+    def rank_candidates(
+        self, hero_names: List[str], enabled: List[str], banned: List[str],
+    ) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
+        """Rank without retrieving guides or formatting cards for the UI."""
         candidates = []
         for raw_name in hero_names:
-            hero, matched_name = self.resolve_hero(raw_name)
+            hero, _ = self.resolve_hero(raw_name)
             if hero is None:
                 hero = {
                     "name": (raw_name or "未知英雄").strip() or "未知英雄",
@@ -341,27 +334,27 @@ class Advisor:
                     "summary": "该英雄尚未收录，只能给出保守估计。",
                     "portrait": "",
                 }
-                matched_name = hero["name"]
-            scored = self.score_hero(hero, enabled, banned)
-            guide = self._guide(hero["name"])
-            candidates.append(
-                {
-                    "hero": hero,
-                    "scored": scored,
-                    "has_guide": guide is not None,
-                    "guide_title": guide.title if guide else "",
-                }
-            )
+            candidates.append((hero, self.score_hero(hero, enabled, banned)))
+        return sorted(candidates, key=lambda pair: pair[1]["score"], reverse=True)
 
-        candidates.sort(key=lambda c: c["scored"]["score"], reverse=True)
-        top_score = candidates[0]["scored"]["score"] if candidates else 0.0
-        second_score = candidates[1]["scored"]["score"] if len(candidates) > 1 else 0.0
+    def recommend(self, hero_names: List[str], enabled: List[str], banned: List[str]) -> Dict[str, Any]:
+        enabled = [s for s in dict.fromkeys(enabled) if s in self.school_by_id]
+        banned = [s for s in dict.fromkeys(banned) if s in self.school_by_id and s not in enabled]
+        confirmed = {self._school(s)["name"] for s in enabled}
+        if len(enabled) + len(banned) != 13:
+            # keep it robust: fill missing ids so the environment block still renders
+            missing = [s["id"] for s in self.schools if s["id"] not in enabled and s["id"] not in banned]
+            if len(enabled) < 8:
+                enabled += missing[: 8 - len(enabled)]
+            banned = [s["id"] for s in self.schools if s["id"] not in enabled]
+
+        candidates = self.rank_candidates(hero_names, enabled, banned)
+        top_score = candidates[0][1]["score"] if candidates else 0.0
+        second_score = candidates[1][1]["score"] if len(candidates) > 1 else 0.0
         margin = top_score - second_score
 
         cards = []
-        for rank, cand in enumerate(candidates, 1):
-            hero = cand["hero"]
-            scored = cand["scored"]
+        for rank, (hero, scored) in enumerate(candidates, 1):
             card_margin = top_score - scored["score"]
             guide = self._guide(hero["name"])
             route = guide.meta.get("schools") if guide else None
@@ -387,9 +380,9 @@ class Advisor:
                     "summary": hero.get("summary", ""),
                     "score": scored["score"],
                     "breakdown": scored["breakdown"],
-                    "confidence": self._confidence(scored, margin, cand["has_guide"]) if rank == 1 else "backup",
-                    "has_guide": cand["has_guide"],
-                    "guide_title": cand["guide_title"],
+                    "confidence": self._confidence(scored, margin, guide is not None) if rank == 1 else "backup",
+                    "has_guide": guide is not None,
+                    "guide_title": guide.title if guide else "",
                     "stats": hero.get("stats", {}),
                     "talent": hero.get("talent", ""),
                     "ultimate": hero.get("ultimate", ""),

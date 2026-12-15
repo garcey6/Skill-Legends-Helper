@@ -8,7 +8,7 @@
 
 ![常驻待机卡](overlay-ready.png)
 
-按住卡片任意位置即可拖动，松手后位置写入 `data/overlay_position.json`；下次启动和下次识别会回到这里。删掉该文件可恢复默认位置。
+按住卡片任意位置即可拖动，松手后位置写入 `%APPDATA%\SkillLegendsHelper\overlay_position.json`；下次启动和下次识别会回到这里。删掉该文件可恢复默认位置。
 
 ## 快捷键
 
@@ -67,7 +67,7 @@ http://127.0.0.1:8777/library
 
 网页控制台可以：
 
-- **攻略库**：选择英雄，编辑 Markdown 正文，保存后立即重建索引；下一次识别生效，不用重启。
+- **攻略库**：选择英雄，编辑 Markdown 正文，保存到 `%APPDATA%\SkillLegendsHelper\guides` 后立即重建索引。下次识别生效，移走同名个人文件并重启可恢复内置攻略。
 - **手动上传截图**：拖入或粘贴完整选人界面，网页版会走同一套识别和推荐。
 - **修正英雄/流派**：识别错时在英雄下拉框和流派标签上修正；有有效头像裁切时会尝试记住新英雄。
 - **AI 点评**：可选配置 OpenAI 兼容接口；不配置也能正常用。浮窗本身不调用模型。
@@ -115,7 +115,7 @@ data/guides/<英雄名>.md
 
 ## 数据与隐私
 
-- 默认只监听 `127.0.0.1`，截图只在内存和 `data/captures/last.png` 中处理。
+- 默认只监听 `127.0.0.1`，截图只在内存和 `%APPDATA%\SkillLegendsHelper\captures\last.png` 中处理。
 - 唯一的外部请求是主动开启的 AI 点评。
-- `data/settings.json` 可能包含可选的 API Key，已被 `.gitignore` 排除，不会提交。
+- `%APPDATA%\SkillLegendsHelper\settings.json` 可能包含可选的 API Key，请勿分享该文件。
 - 英雄强度、流派契合度和评分是示例整理数据，不是官方胜率。

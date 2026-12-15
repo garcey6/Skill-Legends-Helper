@@ -96,7 +96,7 @@ python -c "import numpy, PIL, tkinter; print('ok')"
 ### 浮窗跑到屏幕外 / 找不到
 
 - 按隐藏键再显示，通常会用上次保存的位置。
-- 删除 `data/overlay_position.json`，下次启动回到默认位置。
+- 删除 `%APPDATA%\SkillLegendsHelper\overlay_position.json`，下次启动回到默认位置。
 - 多显示器切换后，位置可能落在已断开的显示器；删文件最稳。
 
 ### 浮窗挡住游戏 / 不能点击游戏
@@ -124,7 +124,7 @@ python -c "import numpy, PIL, tkinter; print('ok')"
 
 - `/library` 由本地服务提供；确认服务在运行，且端口正确。
 - 旧版服务可能没有图鉴页面；重启到最新版本。
-- 如果 8777 被占用，实际端口可能已是 8778+，看控制台或 `data/server_url.txt`。
+- 如果 8777 被占用，实际端口可能已是 8778+，看控制台或 `%APPDATA%\SkillLegendsHelper\server_url.txt`。
 
 ## 性能
 
@@ -146,7 +146,7 @@ python -c "import numpy, PIL, tkinter; print('ok')"
 
 ### 端口 8777 被占用
 
-会自动顺延到 8778 及之后。实际地址看控制台，或读 `data/server_url.txt`。不要手动改浏览器地址到旧端口。
+会自动顺延到 8778 及之后。实际地址看控制台，或读 `%APPDATA%\SkillLegendsHelper\server_url.txt`。不要手动改浏览器地址到旧端口。
 
 8765 是另一个项目「记账本」的默认端口，助手默认避开它。
 
@@ -159,7 +159,7 @@ python -c "import numpy, PIL, tkinter; print('ok')"
 ### AI 点评失败
 
 - AI 是可选功能，不配置不影响识别和推荐。
-- 检查 API 地址、模型名和 Key；Key 只保存在本机 `data/settings.json`。
+- 检查 API 地址、模型名和 Key；Key 只保存在本机 `%APPDATA%\SkillLegendsHelper\settings.json`。
 - 超时/限流时稍后重试；浮窗不会自动调用模型。
 
 ## 数据与攻略
@@ -177,6 +177,6 @@ python -c "import numpy, PIL, tkinter; print('ok')"
 
 ## 安全
 
-默认只监听 `127.0.0.1`，截图只在内存和 `data/captures/last.png` 中处理，不上传。唯一的外部请求是主动开启的 AI 点评。`data/settings.json` 已被 `.gitignore` 排除。
+默认只监听 `127.0.0.1`，截图只在内存和 `%APPDATA%\SkillLegendsHelper\captures\last.png` 中处理，不上传。唯一的外部请求是主动开启的 AI 点评。`%APPDATA%\SkillLegendsHelper\settings.json` 里的密钥请勿分享。
 
 如果以上都没有解决，请提供：控制台第一屏、`/api/art-check` 返回、F12 Network 中失败请求的状态码，以及问题发生的页面/操作。

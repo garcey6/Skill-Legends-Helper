@@ -5,6 +5,16 @@ one target cannot disappear behind a green suite.
 """
 from __future__ import annotations
 
+import pytest
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_profile(tmp_path_factory):
+    """Keep local guide edits and portrait training out of the regression suite."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("APPDATA", str(tmp_path_factory.mktemp("profile")))
+        yield
+
 
 def pytest_report_header(config) -> str:
     try:
@@ -23,4 +33,3 @@ def pytest_report_header(config) -> str:
 def pytest_terminal_summary(terminalreporter, exitstatus, config) -> None:
     """Print the gap even when pytest runs with ``-q``."""
     terminalreporter.write_line(pytest_report_header(config))
-

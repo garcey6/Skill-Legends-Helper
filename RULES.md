@@ -67,6 +67,12 @@ python tools/run_accuracy.py --meta samples/validation/holdout/meta.json --stric
 - 预设写入必须原子化：先写临时文件，再替换目标文件；中途崩溃不能留下空文件。
 - 预设合并必须字段级覆盖，禁止整体替换；空值与空字符串的语义由 ADR 定死后再实现。
 
+### 用户数据与发行包
+
+- 运行期通过 `app.config.user_dir()` 定位个人文件。仅兼容读取旧版配置，不能回写程序目录。测试不得修改真实用户资料。
+- 攻略维护和 CI 用 `requirements-dev.txt` 安装 `openpyxl` 和 `pytest`。两者均不得成为运行时依赖，攻略核验仅加载内置资料。
+- 新的随包资源必须在 `tools/build_release.py` 的清单中声明并补收录测试。生成中间文件、备份和个人数据不得打包。
+
 ## 6. AI 能力使用的例外
 
 “能用 Prompt 搞定就不写工程代码”适用于编排、文案整理、辅助检索；**不适用于识别与判定

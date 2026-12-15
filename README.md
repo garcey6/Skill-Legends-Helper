@@ -7,7 +7,7 @@
 ### 下载版（推荐，免安装）
 
 1. 从 [GitHub Releases](https://github.com/garcey6/Skill-Legends-Helper/releases/latest) 下载
-   `XuanJiHelper-*-windows-x64.zip`，解压到普通目录（不要放 `Program Files`）。
+   `XuanJiHelper-*-windows-x64.zip`，完整解压后运行。
 2. 双击解压目录里的 `XuanJiHelper.exe`；需要桌面入口时，右键 exe →「发送到」→「桌面快捷方式」。
 3. 把游戏设为「无边框窗口」或窗口化，进入选人界面，浮窗会自动给出推荐；想立即重算按 `Alt+C`。
 
@@ -59,7 +59,25 @@
 
 ### 攻略库
 
-攻略是 `data/guides/` 下的 Markdown 文件，也可以直接在网页里编辑。保存后下一次识别立即生效，不需要重启。网页编辑需要程序目录可写；如果解压到 `Program Files` 等受保护目录，请改放到免安装目录再编辑。
+内置的 60 篇攻略位于 `data/guides/`。从网页保存的修改放在 `%APPDATA%\SkillLegendsHelper\guides\`，下次推荐就会使用新内容。若要恢复内置攻略，先备份并移走对应的个人 Markdown 文件，再重启助手。
+
+### 升级和个人文件
+
+在文件资源管理器的地址栏输入 `%APPDATA%\SkillLegendsHelper`，可查看个人攻略、已学头像、浮窗位置及设置。`settings.json` 可能含 API Key，请勿公开分享。
+
+当前安装目录下的旧设置、位置和胜率文件仍可读取。换目录安装前，请备份旧版 `data/`，只把自己改过的攻略和需要保留的设置复制到上述个人目录的对应位置。其他安装中的旧头像标注不会自动迁移。
+
+## 项目结构
+
+| 位置 | 负责内容 |
+| --- | --- |
+| `agent.py`、`app/desktop/`、`app/overlay/` | 启动、热键、窗口与卡片绘制 |
+| `run.py`、`app/server.py`、`app/web/`、`static/` | 本地控制台和图鉴 |
+| `app/runtime.py`、`app/kb/` | 同一会话的共享状态、攻略检索、评分和推荐 |
+| `app/live/`、`app/vision/`、`app/recognition.py` | 画面采集、识别与回放 |
+| `data/`、`tools/`、`tests/` | 随包资源与维护资料、离线工具、回归测试 |
+
+开发者可从 [架构说明](ARCHITECTURE.md) 和 [开发指南](docs/DEVELOPMENT.md) 开始。
 
 ## 常见问题
 
@@ -76,7 +94,7 @@
 先看浮窗是否显示某个槽位未识别；自动识别用闭集字库，不会乱猜。可以在网页版上传截图手动修正。详见 [USER_GUIDE](docs/USER_GUIDE.md)。
 
 **端口被占用？**  
-助手会自动顺延到后面的端口，以控制台或 `data/server_url.txt` 的实际地址为准。详见 [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)。
+助手会自动顺延到后面的端口，以控制台或 `%APPDATA%\SkillLegendsHelper\server_url.txt` 的实际地址为准。详见 [TROUBLESHOOTING](docs/TROUBLESHOOTING.md)。
 
 ## 项目文档
 

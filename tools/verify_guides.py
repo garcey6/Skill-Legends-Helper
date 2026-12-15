@@ -135,7 +135,7 @@ def main():
         sys.path.insert(0, str(repo))
         from app.kb.guides import load_guides, parse_guide
         from app.kb.index import GuideIndex
-        installed = load_guides()
+        installed = load_guides(bundled_only=True)
         check(set(installed) == set(heroes), "应用知识库英雄覆盖不符")
         index = GuideIndex(installed)
         for name in heroes:

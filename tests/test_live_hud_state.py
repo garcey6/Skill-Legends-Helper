@@ -7,7 +7,7 @@ from unittest import mock
 
 from PIL import Image
 
-import agent as agent_module
+from app.desktop import controller as agent_module
 from agent import Agent
 
 ENABLED = ["普攻流", "回复流", "大招流", "中毒流", "护盾流", "精灵流", "怒气流", "急速流"]
@@ -48,7 +48,7 @@ def _make_agent() -> Agent:
     agent._live_has_result = True
     agent._live_ready_since = None
     agent.server_url = "http://127.0.0.1:8777"
-    agent.advisor = FakeAdvisor()
+    agent.runtime = mock.Mock(advisor=FakeAdvisor())
     agent.live_source = None
     agent.last_game_hwnd = 0
     agent.capture_key = "F8"

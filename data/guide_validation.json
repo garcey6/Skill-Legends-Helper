@@ -1,16 +1,16 @@
 {
   "status": "PASS",
-  "checks": 2695,
+  "checks": 2716,
   "hero_rows_compared": 60,
   "card_rows_compared": 156,
   "school_count": 13,
   "build_count": 60,
   "markdown_files": 79,
-  "local_links_checked": 259,
+  "local_links_checked": 277,
   "knowledge_base": {
     "executed": true,
     "guides_loaded": 60,
-    "index_chunks": 1020,
+    "index_chunks": 1023,
     "heroes_queried": 60
   },
   "failures": [],

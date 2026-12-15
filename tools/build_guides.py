@@ -20,7 +20,8 @@ SOURCE_FILES.update({
     name: SNAPSHOT / "source" / name
     for name in ("游戏规则.txt", "卡牌库.xlsx", "选技英雄数据.xlsx")
 })
-AS_OF = "2026-11-09"
+SOURCE_FILES.update({name: SNAPSHOT / name for name in ("curated_plans.json", "wiki_index.json", "sources.json")})
+AS_OF = "2026-12-15"
 COMMIT = "2922416928acb75c3059f9aae677d81ea63bfd6b"
 REPO = "https://github.com/garcey6/Skill-Legends-Helper"
 RARITIES = {1: "普通", 2: "稀有", 3: "传奇（数据库称传说）"}
@@ -74,18 +75,18 @@ NOTES = {
     163: "周期物理伤害读取自身最大生命，厚血路线的输出点。", 164: "按已损失生命提高非神圣伤害，残血也更危险。",
     165: "针对魔法伤害，不能减少全部伤害类型。", 166: "首次死亡复活并清除负面，偏容错与第二次输出机会。",
     167: "独立稳定的周期治疗源，能启动多种治疗触发牌。", 168: "治疗时概率挂冰，先有回复事件。",
-    169: "治疗时概率挂毒，先有回复事件。", 170: "治疗时概率得盾，转盾英雄还需核实触发顺序。",
+    169: "治疗时概率挂毒，先有回复事件。", 170: "实际回血才有机会得盾，整口转盾或满血空疗不会触发。",
     171: "按在场精灵数量治疗英雄，不是治疗精灵。", 172: "释放大招后治疗，适合高大招频率。",
     173: "针对敌方回复，不是直接减少敌方最大生命。", 174: "治疗时概率施加易伤，先有治疗源。",
     175: "按治疗量获得怒气，重视实际治疗量。", 176: "治疗时概率得急速，先有足够治疗事件。",
-    177: "治疗触发魔法射线，回复频率是主要条件。", 178: "周期物理伤害读取期间累计治疗量，区别于治疗次数。",
-    179: "伤害事件有概率治疗，需要稳定输出频率。", 180: "首次低于30%生命才触发，不能当开局常驻回复。",
+    177: "有效回血才判定射线，满血时无法靠吸血继续发射。", 178: "周期物理伤害读取期间累计治疗量，区别于治疗次数。",
+    179: "打进血才有机会回复固定血量，全挡或闪避会中断这条联动。", 180: "首次低于30%生命才触发，不能当开局常驻回复。",
     181: "独立周期回能，直接改善大招启动。", 182: "大招得盾，连接回能与护盾触发。",
     183: "大招挂毒，先解决能量启动。", 184: "大招挂冰，适合冰层和回能联动。",
     185: "大招挂易伤；基础15层不满足骸骨鸦医的大于16层阈值。", 186: "压低敌人回能，优先针对大招依赖对手。",
     187: "要求精灵在场；具体哪些大招数值可增幅不能一概而论。", 188: "狂怒窗口内回能，怒气不足时收益有限。",
     189: "施放大招后得急速，帮助周期组件。", 190: "大招后短时间密集回能，需要先放出第一发。",
-    191: "大招附眩晕，数据库注明其间无法普攻、闪避、释放大招。", 192: "伤害事件概率回能，多段伤害更有机会。",
+    191: "大招附眩晕，数据库注明其间无法普攻、闪避、释放大招。", 192: "各段打进血后分别判定回能，先处理挡住全部伤害的盾。",
     193: "开局大招启动；仅该次效果提高30%，不代表全部后续大招增幅。", 194: "独立周期挂毒，低依赖启动。",
     195: "获得护盾时仅5%概率挂毒，需要得盾频率。", 196: "施加易伤时仅5%概率挂毒，需要施加易伤来源。",
     197: "降低受到的中毒伤害；不是清除全部中毒层数。", 198: "提高已有毒伤，必须同时有敌人冰层和毒伤来源。",
@@ -121,6 +122,13 @@ NOTES = {
 }
 
 
+def source_digest(path: Path):
+    data = path.read_bytes()
+    if path.suffix in {".txt", ".json"}:
+        data = data.replace(b"\r\n", b"\n")
+    return hashlib.sha256(data).hexdigest()
+
+
 def read_json(path: Path):
     """步骤3：统一按UTF-8读取，保留中文名字与原始数值。"""
     return json.loads(path.read_text(encoding="utf-8"))
@@ -129,7 +137,7 @@ def read_json(path: Path):
 def write_text(path: Path, content: str):
     """步骤4：只写目标包内生成文件；不改原始数据库。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content.rstrip() + "\n", encoding="utf-8")
+    path.write_text(content.rstrip() + "\n", encoding="utf-8", newline="\n")
 
 
 def effect(card):
@@ -197,7 +205,7 @@ def constraints(plan):
     return out or ["对照伤害统计寻找短板，再购买对应的防御或反制组件。"]
 
 
-def build_one(hero, plan, cards, schools, sources):
+def build_one(hero, plan, cards, schools, sources, wiki):
     """步骤9：输出攻略正文和机器可读的去重卡组，保持hero字段兼容原知识库。"""
     names = [schools[x]["name"] for x in plan["schools"]]
     by_id = {c["id"]: c for c in cards}
@@ -210,19 +218,19 @@ def build_one(hero, plan, cards, schools, sources):
     shared = [c for c in cards if set(plan["schools"]).issubset(c["faction_ids"])]
     text = ["---", f"hero: {hero['name']}", f"title: {hero['name']} {'与'.join(names)}构筑攻略",
             f"schools: {', '.join(names)}", 'patch: "仓库2026.11数据快照"',
-            f"source: 仓库技能与卡牌数据；机制推导；注明日期的社区观点", f"updated: {AS_OF}",
+            "source: 仓库原表、选技百科免费精简版与社区资料", f"updated: {AS_OF}",
             "evidence_status: 机制推导与社区交叉核对，未经实战胜率验证", "---", "",
             f"# {hero['name']}构筑攻略", "", "## 一句话结论", "",
-            f"默认候选为{'＋'.join(names)}，先完成核心触发链，再补生存和反制。这里的推荐依据英雄技能，不是全版本胜率榜；前提是本局两系开放，且尚未给出宝物、对手和已有卡。", "",
+            plan["tactic"], "",
             "## 核心机制", "", f"- 数据库天赋：{hero['talent']}", f"- 数据库大招：{hero['ultimate']}",
             f"- 机制边界：{plan['caution']}", "", "## 适配流派", ""]
     for role, sid, why in zip(("主系", "副系"), plan["schools"], plan["rationale"]):
         school = schools[sid]
         text.append(f"- {role} {school['name']}（ID {school['faction_id']} / {sid}）：{why}")
-    text += ["", "## 开局抓牌顺序", "", f"- 启动阶段：优先寻找{sequence(1)}；只买已能触发或能启动联动的组件。",
+    text += ["", "## 开局抓牌顺序", "", f"- {plan['opening']}",
              f"- 稀有牌阶段：{sequence(2)}。这是条件优先级，生存告急或遇到克制对手时调整顺序。",
              f"- 终局阶段：{sequence(3)}。传奇出现条件未在本仓库规则中完整定义，不保证固定回合能取得。",
-             "- 前期没有关键牌时保留转向空间；先用能生效的普通卡过渡，不为凑满18种而强买低效组件。", "",
+             f"- 其他普通牌候选：{sequence(1)}。涉及第三系的牌只在商店出现且能触发时考虑。", "",
              "## 核心卡组与共享牌", "",
              f"两系共享卡：{'、'.join(str(c['id'])+' '+c['name'] for c in shared)}。两份18种候选池合计36条归属，按ID去重为{len(selected_ids)}种卡（普通27、稀有6、传奇2）；不是要求买35张。",
              "普通14、稀有3、传奇1是每个流派的卡种结构。P0表示本方案关键组件，不表示任何经济或血量下都必须购买；稀有和传奇还受商店实际可用性限制。",
@@ -240,10 +248,11 @@ def build_one(hero, plan, cards, schools, sources):
              "- 血量不足时优先能让当前构筑活过启动的保命效果，不能把存满利息设为无条件目标。",
              "- 本仓库没有完整宝物数据库，故不编造宝物倍率、组合限制或必选榜；按客户端当前效果核对。", "",
              "## 克制关系", ""] + ["- " + x for x in constraints(plan)]
-    text += ["", "## 禁用流派与转型", "",
-             f"- {names[0]}被禁：本页主路线不成立，重新按剩余开放流派及英雄技能判断，不能让推荐流派权重代替可获取性。",
-             f"- {names[1]}被禁：回到{names[0]}的独立启动组件；共享卡是否仍可出现、是否仍可有效触发，以实际商店为准。",
-             "- 双流派归属不等于两张牌；共享卡一侧被禁后的出现条件、双系经验分配和卡池返还细则未被源表定义，不据此自动断言可买或不可买。", "",
+    text += ["", "## 禁用流派与转型", ""]
+    for sid, name, why in zip(plan["schools"], names, plan["rationale"]):
+        base = next(c for c in cards if c["id"] in FOUNDATIONS and c["faction_ids"] == [sid])
+        text.append(f"- {name}过渡：先拿{base['name']}。{why}")
+    text += ["- 双流派归属不等于两张牌；共享卡一侧被禁后的出现条件、双系经验分配和卡池返还细则未被源表定义，不据此自动断言可买或不可买。", "",
              "## 常见失误", "", f"- {plan['caution']}",
              "- 把普通、稀有、传奇的ID 1/2/3当伤害倍率，或把卡池总量15/9/3当个人携带上限。",
              "- 把知识库建议当客户端已验证的胜率；忽略本局开放流派、卡池竞争、宝物与生存压力。", "",
@@ -254,7 +263,10 @@ def build_one(hero, plan, cards, schools, sources):
             text.append(f"- [{source['title']}]({source['url']})：{source['date']}，{source['kind']}。用途：{source['use']}。")
     else:
         text += ["本轮未取得可逐项核验、且专门覆盖该英雄当前版本的社区构筑。上面的流派与排序因此标记为机制推导；通用环境讨论和已查到的11月构筑资料见附录，不借其他英雄的讨论给本英雄背书。"]
-    text += ["", "当前检索截至2026-11-09。7—8月帖子仅用于构筑思路，不能作为11月强度排名；具体技能数值一律按本次仓库数据。", "",
+    links = "、".join(f"[{c['name']}]({wiki['url']}#{wiki['skills'][c['name']]})" for c in stage[1])
+    text += ["", f"- [选技百科·相关机制]({wiki['url']}#{plan['mechanic']})（{AS_OF} 读取）。正文结合仓库 11 月原表推导，版本差异以客户端为准。",
+             f"- 百科普通牌速查：{links}。",
+             "- 社区帖子沿用 2026-11-09 核对结果，仅供构筑参考。", "",
              "## 数据出处与使用教程", "",
              f"- [固定版本英雄数据]({REPO}/blob/{COMMIT}/data/heroes.json)",
              f"- [固定版本卡牌数据]({REPO}/blob/{COMMIT}/data/cards.json)",
@@ -262,7 +274,7 @@ def build_one(hero, plan, cards, schools, sources):
              "- [规则、倍率和双流派核对](../../docs/规则与数据核对.md)",
              "- [社区来源及冲突处理](../../docs/社区来源与版本差异.md)", "",
              "项目图鉴当前用纯文本显示攻略，若相对链接不可点击，请在项目docs目录打开对应文件。",
-             "网站与浮窗的短卡片仍由原有评分与选卡代码生成；详细攻略属于独立知识库层，并未自动改写评分权重或那3至6张展示卡。"]
+             "两系都开放时，助手展示这篇攻略的开局和机制建议。英雄评分与核心卡仍按本局流派和原有权重计算。"]
     record = {"hero_id": hero["id"], "hero": hero["name"], "schools": plan["schools"], "focus": plan["focus"],
               "pools": pools, "unique_card_ids": sorted(selected_ids), "shared_card_ids": [c["id"] for c in shared],
               "basis": "mechanistic_inference_with_labeled_community_evidence", "community_refs": plan["community_refs"]}
@@ -322,17 +334,21 @@ def main():
         assert all(x in sources for x in p["community_refs"])
 
     # 步骤12：生成60篇兼容知识库的攻略、去重卡组和全英雄导航。
+    wiki = read_json(SNAPSHOT / "wiki_index.json")
+    if set(wiki["skills"]) != {c["name"] for c in cards} or len(set(wiki["mechanics"])) != 91:
+        raise ValueError("百科条目与本地卡牌不匹配")
+    for p in plans:
+        if p["mechanic"] not in wiki["mechanics"] or not p["tactic"] or not p["opening"]:
+            raise ValueError(f"{p['hero']}缺少机制依据或开局建议")
     builds = []
     index = ["# 全英雄构筑速查", "", "60位英雄均来自指定仓库。每位给出一组主副流派候选及完整卡池；机制推导不等于实战最优。鬼牌的路线须先满足复制对象条件。", "",
-             "|英雄|默认主系|默认副系|第一批普通组件|", "|---|---|---|---|"]
-    by_id = {c["id"]: c for c in cards}
+             "|英雄|默认主系|默认副系|开局与转向|", "|---|---|---|---|"]
     for hero in heroes:
         p = by_plan[hero["name"]]
-        body, record = build_one(hero, p, cards, schools, sources)
+        body, record = build_one(hero, p, cards, schools, sources, wiki)
         write_text(ROOT / "data/guides" / (hero["name"] + ".md"), body)
         builds.append(record)
-        core = "、".join(by_id[cid]["name"] for cid in p["focus"] if by_id[cid]["rarity"] == 1)
-        index.append(f"|[{hero['name']}](../data/guides/{hero['name']}.md)|{schools[p['schools'][0]]['name']}|{schools[p['schools'][1]]['name']}|{core}|")
+        index.append(f"|[{hero['name']}](../data/guides/{hero['name']}.md)|{schools[p['schools'][0]]['name']}|{schools[p['schools'][1]]['name']}|{p['opening']}|")
     write_text(ROOT / "docs/全英雄构筑速查.md", "\n".join(index))
     write_text(ROOT / "data/hero_builds.json", json.dumps({"as_of": AS_OF, "builds": builds}, ensure_ascii=False, indent=2))
 
@@ -356,7 +372,7 @@ def main():
              "memberships": sum(len(c["faction_ids"]) for c in cards),
              "undefined_template_cards": [c["id"] for c in cards if re.search(r"\{val\d+\}", c["desc_template"])],
              "grade_multipliers": "not_provided_not_inferred", "guide_count": len(builds),
-             "source_hashes": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in SOURCE_FILES.values()},
+             "source_hashes": {p.name: source_digest(p) for p in SOURCE_FILES.values()},
              "gameplay_testing": "not_run", "score_model_changed": False}
     if args.install_to:
         audit["guide_backup"] = install_guides(args.install_to)

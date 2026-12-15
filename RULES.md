@@ -73,6 +73,10 @@ python tools/run_accuracy.py --meta samples/validation/holdout/meta.json --stric
 层**。图像阈值、模板匹配、闭集校正、评分与准确率必须由代码实现并有回归测试。把识别判定
 交给模型即兴判断，会让 holdout 失去意义，也无法验收。
 
+### 攻略来源复核
+
+更新百科时先用 `tools/index_wiki.py` 核对公开页快照、技能名与流派标签，再审阅逐英雄建议。保留原表数值和版本差异。运行 `tools/build_guides.py`、`tools/verify_guides.py` 及 `tests/test_wiki_guides.py`，覆盖双系与单系推荐。性能报告分开记录首次建索引、全库查询和真实推荐入口。
+
 ## 7. UI 与资产约束
 
 - 当前浮窗是 Tkinter；网页控制台是本地 HTML/JS。不要引入 PyQt 或第二套 UI 框架。

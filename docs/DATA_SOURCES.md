@@ -47,6 +47,12 @@
 
 维护与核验方式见 [攻略知识库维护说明](攻略知识库维护README.md)、[规则与数据核对](规则与数据核对.md)、[社区来源与版本差异](社区来源与版本差异.md)。
 
+### 选技百科公开页
+
+2026-12-15 读取[免费精简版](https://arena.shangworlds.com/wiki.html)。页面包含 91 条通用机制、156 条技能，含展开说明、示例、表格与相关链接。技能名和流派标签均与原表对应。完整 HTML 和解析文本留在本机，未取得全文再发布授权。仓库仅收录 `data/wiki_index.json` 的来源、SHA-256、锚点及自行编写的建议。
+
+按[治疗时序算例](https://arena.shangworlds.com/wiki.html#order-heal)和本地原表，祷言圣女治疗前恰好 60% 时转盾，百科概述另有严格大于的说法。[反击条目](https://arena.shangworlds.com/wiki.html#chain-hero-retaliation)将魔镜标为旧版。当前客户端这两项均未核验。
+
 ## 数据口径
 
 - 英雄 `power/tier` 不是官方胜率：匹配英雄保留初始整理值，其余按基础面板估算；图鉴顶部会标注「不是官方胜率」。

@@ -186,6 +186,13 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 
 详细语义（overlay 还是单文件、卡牌清单来源、空值/数组规则）见 [ADR](ADR.md) 的待决项。
 
+### 攻略生成与推荐
+
+- 维护期用 `tools/index_wiki.py` 从已下载的公开 HTML 生成 `data/wiki_index.json`。仅以技能名和流派标签对齐，外部锚点与卡牌 ID 分开。全文留在本机。
+- `tools/build_guides.py` 读取逐英雄方案中的 `opening`、`tactic` 和 `mechanic`，生成带来源的 Markdown 与速查表。运行时只加载本地攻略。图鉴、网页推荐、浮窗各自读取完整正文或节选。
+- `Advisor.recommend` 用输入中已确认的开放流派匹配攻略头部的两个中文流派名。单系读取“禁用流派与转型”前两项中的对应过渡建议。双系不全时不附原双系检索片段。
+- `GuideIndex` 在加载时按词保存各片段的 BM25 得分贡献。查询只累加去重后的词项，同分沿用片段顺序。每次 `Advisor.reload` 仍读取文件，解析结果变化才重建索引。
+
 ## 6. 模板分组
 
 `data/recognize/layout.json` 定义：

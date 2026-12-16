@@ -70,7 +70,7 @@ fixtures 的图片与期望标签在 `tests/fixtures/`，现有 10 组；holdout
   `--generate-expected`、`CaptureSource`/`StaticFrameSource` 兼容别名；
 - 缩放后的识别（1280px 宽）；
 - 自动识别层：色度流派 + 白色符文决胜、RapidOCR 英雄名 + 字模兜底、两套回放夹具、run 数不符降级、稳定性/中位数、名牌碎片合并；
-- 攻略 frontmatter / 分段 / 60 篇加载；
+- 攻略 frontmatter / 分段 / 62 篇加载；
 - 推荐排序、证据归属、核心被 ban 后分数下降、未知英雄兜底；
 - 核心卡选择、立绘/技能图标完整性；
 - API keep-alive、`/api/overlay/capture` 触发、图鉴 API、素材自检；
@@ -143,10 +143,10 @@ CI 对固定验证集跑 `--min-cases 2`、对真实 holdout 跑 `--min-cases 8`
 │  └─ cli.py
 ├─ data/
 │  ├─ schools.json           # 13 流派 + 机制/派系 ID
-│  ├─ heroes.json            # 60 英雄 + 面板/天赋/大招/流派
+│  ├─ heroes.json            # 62 英雄 + 面板/天赋/大招/流派
 │  ├─ cards.json             # 156 卡牌 + 双流派/稀有度/效果
 │  ├─ rules.json             # 属性/经济/流派规则
-│  ├─ guides/*.md            # 60 篇攻略
+│  ├─ guides/*.md            # 62 篇攻略
 │  ├─ curated_plans.json     # 逐英雄方案与依据
 │  ├─ hero_builds.json       # 完整卡池/分品阶顺序
 │  ├─ guide_validation.json  # 攻略核验结果
@@ -154,7 +154,7 @@ CI 对固定验证集跑 `--min-cases 2`、对真实 holdout 跑 `--min-cases 8`
 │  ├─ sources.json           # 社区/官方来源
 │  ├─ meta_stats.example.json
 │  ├─ source/                # 原始 xlsx / txt
-│  ├─ art/                   # 60 立绘 + 120 技能图标（仅显示）
+│  ├─ art/                   # 62 立绘 + 124 技能图标（仅显示）
 │  ├─ templates/             # 旧头像模板 + 流派图标
 │  └─ recognize/             # layout / schools_chroma / glyphs
 ├─ assets/
@@ -176,7 +176,7 @@ CI 对固定验证集跑 `--min-cases 2`、对真实 holdout 跑 `--min-cases 8`
 │  ├─ preview_draft.py       # 全屏示例
 │  ├─ import_game_data.py    # Excel/规则 → JSON
 │  ├─ import_art_assets.py   # 立绘/技能图标 → data/art
-│  ├─ build_guides.py        # 生成 60 篇攻略
+│  ├─ build_guides.py        # 生成 62 篇攻略
 │  ├─ verify_guides.py       # 原表/链接/知识库核验
 │  ├─ build_templates.py     # 旧头像模板
 │  ├─ build_school_templates.py  # 13 流派色度
@@ -205,7 +205,7 @@ CI 对固定验证集跑 `--min-cases 2`、对真实 holdout 跑 `--min-cases 8`
 python tools/import_game_data.py
 ```
 
-需要 `openpyxl`。会读取 `data/source/` 下的 Excel 和规则文本，更新 `heroes.json / cards.json / schools.json / rules.json`，并保留已有头像模板、攻略和别名。
+需要 `openpyxl`。会读取 `data/source/` 下的 Excel 和 `hero_updates.json` 公告修订，更新 `heroes.json / cards.json / schools.json / rules.json`，并保留已有头像模板、攻略和别名。
 
 ### 攻略知识库
 
@@ -214,8 +214,8 @@ python -X utf8 tools/build_guides.py
 python -X utf8 tools/verify_guides.py
 ```
 
-- `build_guides.py` 生成 60 篇攻略、流派目录、导航和审计记录；会覆盖它负责的 Markdown/JSON，手工修改前先备份。
-- `verify_guides.py` 核对 Excel 与 JSON、14/3/1 候选池、相对链接和检索，需要 `openpyxl`；结果写入 `data/guide_validation.json`。
+- `build_guides.py` 生成 62 篇攻略、流派目录、导航和审计记录；会覆盖它负责的 Markdown/JSON，手工修改前先备份。
+- `verify_guides.py` 核对原表、公告修订与生成的 JSON、14/3/1 候选池、相对链接和检索，需要 `openpyxl`；结果写入 `data/guide_validation.json`。
 - 细节见 [攻略知识库维护说明](攻略知识库维护README.md)。
 
 ### 英雄立绘 / 技能图标
@@ -282,4 +282,4 @@ git commit -m "说明"
 git push
 ```
 
-数据文件很大时，先确认 `git diff --stat` 没有误改生成物。`data/source/`、`data/art/` 和 60 篇攻略需要一起提交，否则别人克隆后图鉴或攻略会缺内容。
+数据文件很大时，先确认 `git diff --stat` 没有误改生成物。`data/source/`、`data/art/` 和 62 篇攻略需要一起提交，否则别人克隆后图鉴或攻略会缺内容。

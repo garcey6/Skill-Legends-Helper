@@ -2,8 +2,8 @@
 
 Source layout (outside the repo, or pass --source):
   选技图片素材/英雄头像/<英雄名>.jpg   300x300
-  选技图片素材/天赋图片/<英雄名>.jpg   125x125 圆形图标，浅黄底
-  选技图片素材/大招图片/<英雄名>.jpg   114x115 六边形图标，浅黄底
+  选技图片素材/天赋图片/<英雄名>.jpg 或 .png   125x125 圆形图标，浅黄底
+  选技图片素材/大招图片/<英雄名>.jpg 或 .png   114x115 六边形图标，浅黄底
 
 Output:
   data/art/heroes/<hero_id>.png          300x300, RGB
@@ -145,9 +145,13 @@ def main() -> int:
             print("缺少子目录：%s" % folder)
             return 2
 
-    hero_stems = {p.stem: p for p in folders["hero"].glob("*.jpg")}
-    talent_stems = {p.stem: p for p in folders["talent"].glob("*.jpg")}
-    ultimate_stems = {p.stem: p for p in folders["ultimate"].glob("*.jpg")}
+    # 同名素材优先使用无损截图。
+    def sources(folder: Path) -> Dict[str, Path]:
+        return {p.stem: p for pattern in ("*.jpg", "*.png") for p in folder.glob(pattern)}
+
+    hero_stems = sources(folders["hero"])
+    talent_stems = sources(folders["talent"])
+    ultimate_stems = sources(folders["ultimate"])
     print("source:", {k: len(v) for k, v in (("hero", hero_stems), ("talent", talent_stems), ("ultimate", ultimate_stems))})
 
     data = json.loads(HEROES_PATH.read_text(encoding="utf-8"))
@@ -206,7 +210,7 @@ def main() -> int:
     data.setdefault("meta", {})["art_note"] = (
         "art/talent_icon/ultimate_icon 来自选技图片素材；portrait 仍是 147x224 游戏内识别模板。"
     )
-    HEROES_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    HEROES_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
     art_count = len(list(HERO_ART_DIR.glob("*.png")))
     skill_count = len(list(SKILL_ART_DIR.glob("*.png")))

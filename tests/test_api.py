@@ -108,7 +108,7 @@ class ApiTest(unittest.TestCase):
 
         status, data = self._request("GET", "/api/heroes")
         self.assertEqual(status, 200)
-        self.assertEqual(len(data["heroes"]), 60)
+        self.assertEqual(len(data["heroes"]), 62)
         self.assertEqual(len(data["schools"]), 13)
         self.assertEqual(data["meta"]["cards"], 156)
         hero = next(h for h in data["heroes"] if h["name"] == "神秘法师")
@@ -133,11 +133,32 @@ class ApiTest(unittest.TestCase):
         status, art = self._request("GET", "/api/art-check")
         self.assertEqual(status, 200)
         self.assertTrue(art["ok"])
-        self.assertEqual(art["heroes"], 60)
-        self.assertEqual(art["art"], 60)
-        self.assertEqual(art["talent_icon"], 60)
-        self.assertEqual(art["ultimate_icon"], 60)
-        self.assertEqual(data["meta"]["art"], 60)
+        self.assertEqual(art["heroes"], 62)
+        self.assertEqual(art["missing"], [])
+        for name in ("野狼猎手", "部落战魂"):
+            hero = next(h for h in data["heroes"] if h["name"] == name)
+            self.assertTrue(hero["has_guide"])
+            self.assertGreater(hero["power"], 70)
+            self.assertEqual(len(hero["stats"]), 6)
+            for key in ("art", "talent_icon", "ultimate_icon"):
+                self.assertTrue(hero[key].startswith("/data/art/"))
+                with urllib.request.urlopen(self.base + hero[key], timeout=5) as image:
+                    self.assertEqual(image.headers.get_content_type(), "image/png")
+            self.assertEqual(hero["schools"], [])
+            self.assertEqual(hero["core_cards"], [])
+        self.assertEqual(art["art"], 62)
+        self.assertEqual(art["talent_icon"], 62)
+        self.assertEqual(art["ultimate_icon"], 62)
+        self.assertEqual(data["meta"]["art"], 62)
+
+    def test_treasure_stages(self):
+        status, data = self._request("GET", "/api/treasures")
+        self.assertEqual(status, 200)
+        self.assertEqual(data["choices"], {"normal": 3, "pass": 4})
+        self.assertEqual([s["round"] for s in data["stages"]], [None, 5, 10])
+        gems = next(t for t in data["treasures"] if t["name"] == "鲜血宝石")
+        for stage, amount in enumerate((500, 600, 700), 1):
+            self.assertIn(str(amount) + "金币", gems["effects"][str(stage)])
 
     def test_overlay_trigger_requires_agent(self):
         status, data = self._request("POST", "/api/overlay/capture", {})
@@ -177,7 +198,7 @@ class ApiTest(unittest.TestCase):
             status, result = self._request("GET", "/api/guide?" + urlencode({"hero": "神秘法师"}))
             self.assertIn(guide, result["content"])
             status, rows = self._request("GET", "/api/guides")
-            self.assertEqual(len(rows["heroes"]), 60)
+            self.assertEqual(len(rows["heroes"]), 62)
             card = runtime.advisor.recommend(["神秘法师"], ["ultimate"], [])["recommendations"][0]
             self.assertIn("先补能量。", card["build"]["steps"])
             self.assertIn("优先确认精灵存活。", card["reasons"])

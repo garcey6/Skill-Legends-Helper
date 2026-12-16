@@ -16,9 +16,76 @@ class GameDataTest(unittest.TestCase):
         cls.advisor = Advisor()
 
     def test_counts(self):
-        self.assertEqual(len(self.advisor.heroes), 60)
+        self.assertEqual(len(self.advisor.heroes), 62)
         self.assertEqual(len(self.advisor.cards.get("cards", [])), 156)
         self.assertEqual(len(self.advisor.schools), 13)
+
+    def test_announcement_heroes(self):
+        wolf, _ = self.advisor.resolve_hero("野狼猎手")
+        soul, _ = self.advisor.resolve_hero("部落战魂")
+        self.assertIn("20+胜利场次*10", wolf["talent"])
+        self.assertIn("60金币", wolf["talent"])
+        self.assertIn("眩晕2秒", wolf["ultimate"])
+        self.assertIn("无法普攻、闪避、释放大招", wolf["ultimate"])
+        self.assertIn("增加1点", soul["talent"])
+        self.assertIn("50%", soul["talent"])
+        self.assertIn("不减少玩家伤害", soul["talent"])
+        self.assertIn("200+玩家伤害*40", soul["ultimate"])
+        fields = ("hp", "attack", "attack_speed", "energy_regen", "dodge", "crit")
+        self.assertEqual(wolf["stats"], dict(zip(fields, (1200, 26, 2.2, 9, 15, 17))))
+        self.assertEqual(soul["stats"], dict(zip(fields, (1200, 21, 2.4, 10, 17, 14))))
+        for hero, power in ((wolf, 79.8), (soul, 77.8)):
+            self.assertEqual(hero["power"], power)
+            self.assertEqual(hero["tier"], "B")
+            self.assertEqual(hero["tier_source"], "面板估算")
+            guide = self.advisor.guides[hero["name"]].body
+            self.assertIn(hero["talent"], guide)
+            self.assertIn(hero["ultimate"], guide)
+            card = self.advisor.recommend([hero["name"]], list(hero["schools"]), [])["recommendations"][0]
+            self.assertEqual(card["breakdown"]["base"], power)
+            self.assertNotIn("面板待补", "".join(card["risks"]))
+            self.assertNotIn("面板待补", guide)
+            self.assertIn("无推荐流派", guide)
+            self.assertEqual(hero["schools"], {})
+            self.assertEqual(card["breakdown"]["environment"], 55)
+            self.assertNotIn("建议换人", "".join(card["build"]["steps"]))
+            self.assertTrue(card["build"]["steps"])
+
+    def test_no_school_hints_in_close_draft(self):
+        from unittest.mock import patch
+        from PIL import ImageDraw
+        from app.overlay.render import render_result
+
+        result = self.advisor.recommend(["野狼猎手", "部落战魂"], list(self.advisor.school_by_id)[:8], [])
+        self.assertNotIn("主系", result["verdict"])
+        with patch.object(ImageDraw.ImageDraw, "text", autospec=True) as draw:
+            self.assertEqual(render_result(result).width, 620)
+        labels = [call.args[2] for call in draw.call_args_list]
+        self.assertNotIn("优先围绕主系抓取", labels)
+        self.assertNotIn("暂无卡牌数据", labels)
+
+    def test_announcement_changes_reach_the_guide_and_draft(self):
+        adv = self.advisor
+        joker, _ = adv.resolve_hero("鬼牌·希科")
+        self.assertEqual(joker["name"], "鬼牌希科")
+        self.assertEqual(joker["stats"]["hp"], 1100)
+        self.assertIn("1100", adv.guides["鬼牌希科"].body)
+        sword = adv.hero_by_name["疾影剑卫"]
+        self.assertIn("每过2秒", sword["talent"])
+        self.assertIn("20+自身周期技能数*10", sword["talent"])
+        self.assertNotIn("3秒", sword["summary"].replace(" ", ""))
+        mage = adv.hero_by_name["星界法师"]
+        self.assertIn("能量扩张", mage["talent"])
+        self.assertIn("每次施加易伤时，回复2点能量", mage["talent"])
+        self.assertIn("vulnerable", mage["schools"])
+        for text in (mage["summary"], adv.guides["星界法师"].body):
+            self.assertNotIn("受到魔法伤害", text)
+            self.assertNotIn("敌方法伤", text)
+        tiger = adv.hero_by_name["白虎射手"]
+        self.assertNotIn("ultimate", tiger["schools"])
+        self.assertIn("释放大招", tiger["talent"])
+        card = adv.recommend(["白虎射手"], ["basic", "haste", "ultimate"], [])["recommendations"][0]
+        self.assertEqual(card["build"]["schools"], ["普攻流", "急速流"])
 
     def test_school_metadata(self):
         by_name = {s["name"]: s for s in self.advisor.schools}
@@ -63,6 +130,11 @@ class GameDataTest(unittest.TestCase):
                 self.assertTrue(path.exists(), "%s missing file %s" % (hero["name"], path))
                 with Image.open(path) as image:
                     self.assertEqual(image.size, size)
+                    if hero["name"] in ("野狼猎手", "部落战魂") and key != "art":
+                        self.assertEqual(image.mode, "RGBA")
+                        self.assertEqual(image.getpixel((0, 0))[3], 0)
+                        self.assertEqual(image.getpixel((64, 64))[3], 255)
+                        self.assertIn(hero["id"], value)
             with Image.open(ROOT / hero["art"]) as image:
                 self.assertEqual(image.mode, "RGB")
             with Image.open(ROOT / hero["talent_icon"]) as image:

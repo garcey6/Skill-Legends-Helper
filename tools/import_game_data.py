@@ -2,6 +2,7 @@
 
 Sources (copied into data/source/):
   选技英雄数据.xlsx  - 60 heroes with base stats, talent, ultimate
+  hero_updates.json  - 公告修订与新英雄面板
   卡牌库.xlsx        - 156 cards with faction/rarity/base value/description
   游戏规则.txt        - attribute/economy/school mechanics
 
@@ -68,7 +69,7 @@ HERO_SCHOOLS: Dict[str, Dict[str, float]] = {
     "魔镜": {"basic": 0.9, "shield": 0.65, "crit": 0.5, "heal": 0.4},
     "混乱使徒": {"vulnerable": 0.9, "poison": 0.7, "spirit": 0.6},
     "恶魔之影": {"dodge": 1.0, "crit": 0.9, "basic": 0.4},
-    "星界法师": {"ultimate": 1.0, "heal": 0.7, "haste": 0.6},
+    "星界法师": {"ultimate": 1.0, "vulnerable": 1.0, "heal": 0.7, "haste": 0.6},
     "丛林先知": {"spirit": 1.0, "life": 0.6, "heal": 0.5},
     "毒龙骑士": {"poison": 0.9, "haste": 0.7, "basic": 0.6},
     "烈焰巨灵": {"ultimate": 1.0, "crit": 0.8, "rage": 0.5},
@@ -81,7 +82,7 @@ HERO_SCHOOLS: Dict[str, Dict[str, float]] = {
     "鬼牌希科": {"ultimate": 0.7, "spirit": 0.6, "basic": 0.5},
     "皇家骑士": {"shield": 1.0, "heal": 0.7, "life": 0.5},
     "瘟疫术士": {"poison": 1.0, "vulnerable": 0.7, "heal": 0.7},
-    "白虎射手": {"basic": 1.0, "haste": 0.8, "ultimate": 0.5},
+    "白虎射手": {"basic": 1.0, "haste": 0.8},
     "霜影暴君": {"freeze": 0.9, "crit": 0.9, "basic": 0.5},
     "冰霜法师": {"freeze": 1.0, "ultimate": 0.7, "haste": 0.5},
     "炼金术士": {"vulnerable": 1.0, "heal": 0.8, "life": 0.5},
@@ -108,6 +109,9 @@ HERO_SCHOOLS: Dict[str, Dict[str, float]] = {
     "疾影剑卫": {"haste": 1.0, "ultimate": 0.7, "dodge": 0.4},
     "祷言圣女": {"heal": 1.0, "shield": 0.9, "life": 0.5},
     "枯樱石灵": {"spirit": 1.0, "basic": 0.7, "haste": 0.6},
+    # 公告未给出新英雄标签，下列契合度仅用于推荐。
+    "野狼猎手": {},
+    "部落战魂": {},
 }
 
 OLD_NAME_MAP = {"熊猫武士": "熊猫", "恶灵主母": "恶灵祖母"}
@@ -278,6 +282,7 @@ def main() -> int:
         for alias in hero.get("aliases") or []:
             old_by_name.setdefault(alias, hero)
 
+    updates = json.loads((SOURCE / "hero_updates.json").read_text(encoding="utf-8"))
     heroes: List[Dict[str, Any]] = []
     seen_ids = set()
     for index, row in enumerate(hero_rows, start=1):
@@ -290,7 +295,10 @@ def main() -> int:
             "dodge": int(row[5] or 0),
             "crit": int(row[6] or 0),
         }
-        talent = clean(row[7])
+        change = updates["changes"].get(name, {})
+        if "hp" in change:
+            stats["hp"] = change["hp"]
+        talent = change.get("talent", clean(row[7]))
         ultimate = clean(row[8])
         schools = HERO_SCHOOLS.get(name)
         if not schools:
@@ -307,7 +315,10 @@ def main() -> int:
             summary = old.get("summary") or ""
             portrait = old.get("portrait") or ""
             aliases = list(old.get("aliases") or [])
-            tier_source = "社区示例"
+            tier_source = old.get("tier_source", "社区示例")
+            if "hp" in change and tier_source == "面板估算":
+                power, _ = panel_power(stats)
+                tier = tier_for(power)
         else:
             hero_id = "hero_%02d" % index
             power, panel = panel_power(stats)
@@ -328,6 +339,8 @@ def main() -> int:
             role = "生命/护盾坦克"
             summary = "生命与护盾的坦克体系，靠最大生命成长和护盾拖后期；怕毒和易伤的高倍率伤害。"
 
+        if "alias" in change:
+            aliases.append(change["alias"])
         if not portrait:
             candidate = DATA / "templates" / "heroes" / (hero_id + ".png")
             if candidate.exists():
@@ -357,14 +370,36 @@ def main() -> int:
                 "power": power,
                 "schools": schools,
                 "weak_to": weak_to,
-                "summary": summary,
+                "summary": change.get("summary", summary),
                 "portrait": portrait,
                 "stats": stats,
                 "talent": talent,
                 "ultimate": ultimate,
-                "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt",
+                "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt" + (" / " + updates["source"] if change else ""),
             }
         )
+
+    for entry in updates["new_heroes"]:
+        name = entry["name"]
+        if name in {h["name"] for h in heroes} or entry["id"] in seen_ids:
+            raise SystemExit("公告英雄与现有记录重复：" + name)
+        seen_ids.add(entry["id"])
+        hero = {
+            "stats": {}, **entry, "aliases": [], "difficulty": None, "tier": "?", "tier_source": "面板待补",
+            "schools": HERO_SCHOOLS[name], "weak_to": [], "portrait": "", "source": updates["source"],
+        }
+        if hero["stats"]:
+            power, _ = panel_power(hero["stats"])
+            hero.update(power=power, tier=tier_for(power), tier_source="面板估算")
+            hero["source"] += " / " + updates["panel_source"]
+        heroes.append(hero)
+
+    # 重导表格时保留已入库的图片，不依赖本机原始素材目录。
+    for hero in heroes:
+        old = old_by_name.get(hero["name"], {})
+        for key in ("art", "talent_icon", "ultimate_icon"):
+            if old.get(key):
+                hero[key] = old[key]
 
     missing = set(HERO_SCHOOLS) - {h["name"] for h in heroes}
     if missing:
@@ -374,10 +409,12 @@ def main() -> int:
         json.dumps(
             {
                 "meta": {
-                    "patch": "2026.11",
+                    "patch": "2026.11 + 英雄公告",
+                    "updated": updates["as_of"],
                     "count": len(heroes),
-                    "note": "英雄基础属性、天赋、大招来自选技英雄数据.xlsx；流派契合与强度为初始整理/面板估算，可在本文件中校正。",
-                    "sources": ["选技英雄数据.xlsx", "卡牌库.xlsx", "游戏规则.txt"],
+                    "note": "原始英雄表按公告修订。新英雄属性取自详情面板，野狼猎手和部落战魂无推荐流派，强度按面板估算。",
+                    "sources": ["选技英雄数据.xlsx", "卡牌库.xlsx", "游戏规则.txt", "hero_updates.json"],
+                    "art_note": old_data.get("meta", {}).get("art_note", ""),
                 },
                 "heroes": heroes,
             },
@@ -385,7 +422,7 @@ def main() -> int:
             indent=2,
         )
         + "\n",
-        encoding="utf-8",
+        encoding="utf-8", newline="\n",
     )
 
     cards: List[Dict[str, Any]] = []
@@ -445,9 +482,8 @@ def main() -> int:
             },
             ensure_ascii=False,
             indent=2,
-        )
-        + "\n",
-        encoding="utf-8",
+        ),
+        encoding="utf-8", newline="\n",
     )
 
     school_data = json.loads((DATA / "schools.json").read_text(encoding="utf-8"))

@@ -280,8 +280,8 @@ class RapidOcrNameMatcher:
                 candidates.pop()
         return {
             "candidates": candidates[:MAX_HEROES],
-            "glyph_coverage": 1.0 if self.available else 0.0,
-            "missing_glyphs": [],
+            "glyph_coverage": getattr(glyph_matcher, "coverage", 0.0),
+            "missing_glyphs": getattr(glyph_matcher, "missing_glyphs", []),
             "engine": "rapidocr" if self.available else "glyph",
             "ocr_error": self.error,
         }

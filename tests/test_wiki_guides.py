@@ -23,11 +23,20 @@ def test_wiki_coverage():
 def test_each_guide_reaches_recommendation():
     advisor = Advisor()
     plans = json.loads((DATA / "curated_plans.json").read_text("utf-8"))["plans"]
-    assert len(plans) == len(advisor.guides) == 60
+    assert len(plans) == len(advisor.guides) == 62
     cards = advisor.cards["cards"]
     openings = set()
     for plan in plans:
         name = plan["hero"]
+        if name in ("野狼猎手", "部落战魂"):
+            assert not plan["schools"] and not plan["focus"]
+            for enabled in (list(advisor.school_by_id)[:8], list(advisor.school_by_id)[-8:]):
+                card = advisor.recommend([name], enabled, [])["recommendations"][0]
+                assert not card["build"]["schools"]
+                assert card["build"]["steps"] == [plan["opening"]]
+                assert plan["tactic"] in card["reasons"][0]
+            openings.add(plan["opening"])
+            continue
         main, secondary = plan["schools"]
         others = [s for s in advisor.school_by_id if s not in plan["schools"]]
         card = advisor.recommend([name], [main, secondary] + others[:6], others[6:])["recommendations"][0]
@@ -45,7 +54,7 @@ def test_each_guide_reaches_recommendation():
             assert plan["rationale"][plan["schools"].index(kept)].split("。")[0] in blocked["build"]["steps"][0]
             assert not any(plan["tactic"] in r for r in blocked["reasons"])
             assert advisor.school_by_id[missing]["name"] not in blocked["build"]["schools"]
-    assert len(openings) == 60
+    assert len(openings) == 62
 
 
 def test_search_deduplicates_terms_and_falls_back_to_global():

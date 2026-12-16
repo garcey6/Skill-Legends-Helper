@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-15",
+  "as_of": "2026-12-16",
   "builds": [
     {
       "hero_id": "blade_chief",
@@ -5927,13 +5927,12 @@
         "vulnerable"
       ],
       "focus": [
+        227,
         181,
         185,
-        227,
+        232,
         190,
         192,
-        191,
-        232,
         193,
         235
       ],
@@ -6040,7 +6039,7 @@
             },
             {
               "id": 191,
-              "priority": "P0 核心",
+              "priority": "P1 补强",
               "rank_within_rarity": 3,
               "reason": "大招附眩晕，数据库注明其间无法普攻、闪避、释放大招。"
             }
@@ -6057,16 +6056,16 @@
         "vulnerable": {
           "1": [
             {
-              "id": 185,
-              "priority": "P0 核心",
-              "rank_within_rarity": 1,
-              "reason": "大招挂易伤；基础15层不满足骸骨鸦医的大于16层阈值。"
-            },
-            {
               "id": 227,
               "priority": "P0 核心",
-              "rank_within_rarity": 2,
+              "rank_within_rarity": 1,
               "reason": "独立周期施加易伤，低依赖启动。"
+            },
+            {
+              "id": 185,
+              "priority": "P0 核心",
+              "rank_within_rarity": 2,
+              "reason": "大招挂易伤；基础15层不满足骸骨鸦医的大于16层阈值。"
             },
             {
               "id": 109,
@@ -9765,18 +9764,18 @@
       "hero": "白虎射手",
       "schools": [
         "basic",
-        "ultimate"
+        "haste"
       ],
       "focus": [
         104,
-        103,
-        181,
-        101,
+        114,
+        251,
         115,
+        116,
         117,
-        190,
+        253,
         118,
-        193
+        256
       ],
       "pools": {
         "basic": {
@@ -9788,14 +9787,14 @@
               "reason": "增加普攻面板；有攻击系数或攻击分享时收益更明确。"
             },
             {
-              "id": 103,
+              "id": 114,
               "priority": "P0 核心",
               "rank_within_rarity": 2,
-              "reason": "适合普攻频繁且需要大招的英雄。"
+              "reason": "普攻转急速；{val4}含义未被源表定义。"
             },
             {
               "id": 101,
-              "priority": "P0 核心",
+              "priority": "P2 条件补牌",
               "rank_within_rarity": 3,
               "reason": "普攻次数越多，获得治疗的机会越多；不是每次必回。"
             },
@@ -9806,58 +9805,58 @@
               "reason": "需要实际普攻事件；用于补施毒来源。"
             },
             {
-              "id": 106,
+              "id": 103,
               "priority": "P2 条件补牌",
               "rank_within_rarity": 5,
+              "reason": "适合普攻频繁且需要大招的英雄。"
+            },
+            {
+              "id": 106,
+              "priority": "P2 条件补牌",
+              "rank_within_rarity": 6,
               "reason": "普攻挂冰；未命中等结算细节仍看客户端。"
             },
             {
               "id": 107,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 6,
+              "rank_within_rarity": 7,
               "reason": "普攻提供护盾机会，先有普攻频率。"
             },
             {
               "id": 108,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 7,
+              "rank_within_rarity": 8,
               "reason": "收益取决于不同普攻技能种类；同名升级不增加种类。"
             },
             {
               "id": 109,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 8,
+              "rank_within_rarity": 9,
               "reason": "普攻提供易伤来源，适合后续多次伤害。"
             },
             {
               "id": 110,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 9,
+              "rank_within_rarity": 10,
               "reason": "先有闪避事件；短时攻击增益有叠加上限。"
             },
             {
               "id": 111,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 10,
+              "rank_within_rarity": 11,
               "reason": "先有暴击事件；短时攻击增益有叠加上限。"
             },
             {
               "id": 112,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 11,
+              "rank_within_rarity": 12,
               "reason": "只强化第一个精灵，攻击力越高越有价值。"
             },
             {
               "id": 113,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 12,
-              "reason": "只在狂怒期间增加攻击，未进入狂怒前不提供收益。"
-            },
-            {
-              "id": 114,
-              "priority": "P2 条件补牌",
               "rank_within_rarity": 13,
-              "reason": "普攻转急速；{val4}含义未被源表定义。"
+              "reason": "只在狂怒期间增加攻击，未进入狂怒前不提供收益。"
             },
             {
               "id": 105,
@@ -9874,16 +9873,16 @@
               "reason": "需要时间叠攻速；魔镜不依赖常规攻速普攻。"
             },
             {
-              "id": 117,
+              "id": 116,
               "priority": "P0 核心",
               "rank_within_rarity": 2,
-              "reason": "开局5秒攻击增益，适合短战斗或攻击系数技能。"
+              "reason": "周期魔法伤害，读取攻击力差；模板系数须核实。"
             },
             {
-              "id": 116,
-              "priority": "P1 补强",
+              "id": 117,
+              "priority": "P0 核心",
               "rank_within_rarity": 3,
-              "reason": "周期魔法伤害，读取攻击力差；模板系数须核实。"
+              "reason": "开局5秒攻击增益，适合短战斗或攻击系数技能。"
             }
           ],
           "3": [
@@ -9895,119 +9894,119 @@
             }
           ]
         },
-        "ultimate": {
+        "haste": {
           "1": [
             {
-              "id": 103,
+              "id": 114,
               "priority": "P0 核心",
               "rank_within_rarity": 1,
-              "reason": "适合普攻频繁且需要大招的英雄。"
+              "reason": "普攻转急速；{val4}含义未被源表定义。"
             },
             {
-              "id": 181,
+              "id": 251,
               "priority": "P0 核心",
               "rank_within_rarity": 2,
-              "reason": "独立周期回能，直接改善大招启动。"
+              "reason": "独立周期急速来源，先建立有用的周期技能。"
             },
             {
-              "id": 122,
+              "id": 131,
               "priority": "P2 条件补牌",
               "rank_within_rarity": 3,
-              "reason": "闪避后概率回能；不能用面板闪避数直接当回能次数。"
+              "reason": "成功闪避后获得急速，循环路线的条件组件。"
             },
             {
-              "id": 140,
+              "id": 147,
               "priority": "P2 条件补牌",
               "rank_within_rarity": 4,
-              "reason": "暴击后概率回能；暴击频率越高越有机会。"
+              "reason": "暴击获得急速，是暴击周期循环路线的桥接牌。"
             },
             {
-              "id": 157,
+              "id": 162,
               "priority": "P2 条件补牌",
               "rank_within_rarity": 5,
-              "reason": "高最大生命才体现回能增益，且模板有上限。"
+              "reason": "受损后周期得急速，先保证活过启动。"
             },
             {
-              "id": 172,
+              "id": 176,
               "priority": "P2 条件补牌",
               "rank_within_rarity": 6,
-              "reason": "释放大招后治疗，适合高大招频率。"
-            },
-            {
-              "id": 182,
-              "priority": "P2 条件补牌",
-              "rank_within_rarity": 7,
-              "reason": "大招得盾，连接回能与护盾触发。"
-            },
-            {
-              "id": 183,
-              "priority": "P2 条件补牌",
-              "rank_within_rarity": 8,
-              "reason": "大招挂毒，先解决能量启动。"
-            },
-            {
-              "id": 184,
-              "priority": "P2 条件补牌",
-              "rank_within_rarity": 9,
-              "reason": "大招挂冰，适合冰层和回能联动。"
-            },
-            {
-              "id": 185,
-              "priority": "P2 条件补牌",
-              "rank_within_rarity": 10,
-              "reason": "大招挂易伤；基础15层不满足骸骨鸦医的大于16层阈值。"
-            },
-            {
-              "id": 187,
-              "priority": "P2 条件补牌",
-              "rank_within_rarity": 11,
-              "reason": "要求精灵在场；具体哪些大招数值可增幅不能一概而论。"
-            },
-            {
-              "id": 188,
-              "priority": "P2 条件补牌",
-              "rank_within_rarity": 12,
-              "reason": "狂怒窗口内回能，怒气不足时收益有限。"
+              "reason": "治疗时概率得急速，先有足够治疗事件。"
             },
             {
               "id": 189,
               "priority": "P2 条件补牌",
-              "rank_within_rarity": 13,
+              "rank_within_rarity": 7,
               "reason": "施放大招后得急速，帮助周期组件。"
             },
             {
-              "id": 186,
+              "id": 201,
+              "priority": "P2 条件补牌",
+              "rank_within_rarity": 8,
+              "reason": "急速加快毒结算，需要足够急速与毒来源。"
+            },
+            {
+              "id": 212,
+              "priority": "P2 条件补牌",
+              "rank_within_rarity": 9,
+              "reason": "需敌人有冰层且自己正在获得急速。"
+            },
+            {
+              "id": 222,
+              "priority": "P2 条件补牌",
+              "rank_within_rarity": 10,
+              "reason": "得盾时低概率得急速，先有频繁得盾来源。"
+            },
+            {
+              "id": 231,
+              "priority": "P2 条件补牌",
+              "rank_within_rarity": 11,
+              "reason": "施加易伤时低概率得急速，需要足够施加频率。"
+            },
+            {
+              "id": 239,
+              "priority": "P2 条件补牌",
+              "rank_within_rarity": 12,
+              "reason": "精灵阵亡才给急速，依赖死亡事件。"
+            },
+            {
+              "id": 246,
+              "priority": "P2 条件补牌",
+              "rank_within_rarity": 13,
+              "reason": "进入狂怒时得急速，需先完成怒气启动。"
+            },
+            {
+              "id": 252,
               "priority": "对局反制",
               "rank_within_rarity": 14,
-              "reason": "压低敌人回能，优先针对大招依赖对手。"
+              "reason": "降低敌人获得急速效率，针对周期流。"
             }
           ],
           "2": [
             {
-              "id": 190,
+              "id": 253,
               "priority": "P0 核心",
               "rank_within_rarity": 1,
-              "reason": "大招后短时间密集回能，需要先放出第一发。"
+              "reason": "开局急速，适合短战斗启动。"
             },
             {
-              "id": 192,
+              "id": 255,
               "priority": "P1 补强",
               "rank_within_rarity": 2,
-              "reason": "各段打进血后分别判定回能，先处理挡住全部伤害的盾。"
+              "reason": "获得急速概率触发最高效能周期技能；目标选择细则未收录。"
             },
             {
-              "id": 191,
+              "id": 254,
               "priority": "P1 补强",
               "rank_within_rarity": 3,
-              "reason": "大招附眩晕，数据库注明其间无法普攻、闪避、释放大招。"
+              "reason": "需累计10次周期生效才发导弹，不是拿到即输出。"
             }
           ],
           "3": [
             {
-              "id": 193,
+              "id": 256,
               "priority": "P0 核心",
               "rank_within_rarity": 1,
-              "reason": "开局大招启动；仅该次效果提高30%，不代表全部后续大招增幅。"
+              "reason": "周期神圣伤害；可能改变周期循环的目标，不能一律视作升级。"
             }
           ]
         }
@@ -10031,26 +10030,26 @@
         116,
         117,
         118,
-        122,
-        140,
-        157,
-        172,
-        181,
-        182,
-        183,
-        184,
-        185,
-        186,
-        187,
-        188,
+        131,
+        147,
+        162,
+        176,
         189,
-        190,
-        191,
-        192,
-        193
+        201,
+        212,
+        222,
+        231,
+        239,
+        246,
+        251,
+        252,
+        253,
+        254,
+        255,
+        256
       ],
       "shared_card_ids": [
-        103
+        114
       ],
       "basis": "mechanistic_inference_with_labeled_community_evidence",
       "community_refs": []
@@ -17732,6 +17731,28 @@
         112
       ],
       "basis": "mechanistic_inference_with_labeled_community_evidence",
+      "community_refs": []
+    },
+    {
+      "hero_id": "wolf_hunter",
+      "hero": "野狼猎手",
+      "schools": [],
+      "focus": [],
+      "pools": {},
+      "unique_card_ids": [],
+      "shared_card_ids": [],
+      "basis": "hero_mechanics",
+      "community_refs": []
+    },
+    {
+      "hero_id": "tribal_soul",
+      "hero": "部落战魂",
+      "schools": [],
+      "focus": [],
+      "pools": {},
+      "unique_card_ids": [],
+      "shared_card_ids": [],
+      "basis": "hero_mechanics",
       "community_refs": []
     }
   ]

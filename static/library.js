@@ -5,11 +5,13 @@ const state = {
   schools: [],
   schoolMap: new Map(),
   cards: [],
+  catalog: null,
   rules: null,
   selected: null,
   tab: "heroes",
 };
 
+const VIEWS = ["heroes", "cards", "treasures", "rules"];
 const TIER_RANK = { S: 5, A: 4, B: 3, C: 2, D: 1, "?": 0 };
 const DIFFICULTY = { 1: "简单", 2: "中等", 3: "偏难" };
 let artErrors = 0;
@@ -24,7 +26,7 @@ function showAlert(message) {
 function onArtError() {
   artErrors += 1;
   if (artErrors === 1) {
-    showAlert("英雄图片加载失败。请确认是通过 http://127.0.0.1:8777/library 打开的，并检查 /api/art-check 的返回；如果显示 0/60，说明还在跑旧版服务，关掉旧控制台后重新运行 启动助手.bat。");
+    showAlert("英雄图片加载失败。请确认是通过 http://127.0.0.1:8777/library 打开的，并检查 /api/art-check 的返回；如果图片数为 0，请关掉旧控制台后重新运行 启动助手.bat。");
   }
 }
 
@@ -43,32 +45,40 @@ async function init() {
     return;
   }
   try {
-    const [heroData, cardData, ruleData] = await Promise.all([
+    const [heroData, cardData, ruleData, catalog] = await Promise.all([
       api("/api/heroes"),
       api("/api/cards"),
       api("/api/rules"),
+      api("/api/treasures"),
     ]);
     state.heroes = heroData.heroes || [];
     state.schools = heroData.schools || [];
     state.schoolMap = new Map(state.schools.map((s) => [s.id, s]));
     state.cards = cardData.cards || [];
     state.rules = ruleData.rules || null;
+    state.catalog = catalog;
+    $("#treasureChoices").textContent = "每阶段选 1 件 · 普通用户 " + catalog.choices.normal +
+      " 选 1 · 通行证用户 " + catalog.choices.pass + " 选 1";
+    for (const stage of catalog.stages) {
+      $("#treasureStage").add(new Option(stage.name + " · " + stage.timing, stage.id));
+    }
     $("#libHeroCount").textContent = state.heroes.length;
     $("#libCardCount").textContent = state.cards.length;
     $("#tierNote").textContent = (heroData.meta && heroData.meta.tier_note) || "";
     const meta = heroData.meta || {};
     if (!meta.version) {
       showAlert("当前服务端还是旧版本（没有图片素材字段）。请关掉旧的助手/网页控制台窗口，重新运行 启动助手.bat，再按 Ctrl+F5。");
-    } else if (Number(meta.art || 0) < state.heroes.length) {
-      showAlert("图片素材没有完整加载：" + Number(meta.art || 0) + "/" + state.heroes.length + "。请确认 data/art 目录存在，然后重启助手并强制刷新页面。");
+    } else if (Number(meta.art || 0) < state.heroes.filter((hero) => hero.art).length) {
+      showAlert("已登记的立绘未能完整加载：" + Number(meta.art || 0) + "/" + state.heroes.length + "。请确认 data/art 目录存在，然后重启助手并强制刷新页面。");
     }
     fillSchoolSelects();
     bindEvents();
     renderHeroes();
     renderCards();
     renderRules();
+    renderTreasures();
     const hash = (window.location.hash || "#heroes").replace("#", "");
-    showView(["heroes", "cards", "rules"].includes(hash) ? hash : "heroes", false);
+    showView(VIEWS.includes(hash) ? hash : "heroes", false);
     if (state.heroes.length) {
       selectHero(state.heroes[0].name);
     }
@@ -89,6 +99,8 @@ function bindEvents() {
   $("#heroSearch").addEventListener("input", renderHeroes);
   $("#heroSchool").addEventListener("change", renderHeroes);
   $("#heroSort").addEventListener("change", renderHeroes);
+  $("#treasureSearch").addEventListener("input", renderTreasures);
+  $("#treasureStage").addEventListener("change", renderTreasures);
   $("#cardSearch").addEventListener("input", renderCards);
   $("#cardSchool").addEventListener("change", renderCards);
   $("#cardRarity").addEventListener("change", renderCards);
@@ -101,13 +113,13 @@ function bindEvents() {
   });
   window.addEventListener("hashchange", () => {
     const tab = (window.location.hash || "#heroes").replace("#", "");
-    if (["heroes", "cards", "rules"].includes(tab)) showView(tab, false);
+    if (VIEWS.includes(tab)) showView(tab, false);
   });
 }
 
 function showView(tab, updateHash) {
   state.tab = tab;
-  ["heroes", "cards", "rules"].forEach((name) => {
+  VIEWS.forEach((name) => {
     $("#" + name + "View").hidden = name !== tab;
   });
   $$("[data-nav]").forEach((link) => {
@@ -150,7 +162,7 @@ function renderHeroes() {
         '<div class="ht-main">' +
           '<div class="ht-name">' + escapeHtml(hero.name) + '<span class="tier">' + escapeHtml(hero.tier || "?") + "</span></div>" +
           '<div class="ht-role">' + escapeHtml(hero.role || "") + "</div>" +
-          '<div class="ht-power">' + escapeHtml(hero.power || 0) + "<small>强度</small></div>" +
+          '<div class="ht-power">' + escapeHtml(hero.power ?? "待补") + "<small>强度</small></div>" +
           '<div class="ht-schools">' + schools + "</div>" +
         "</div>" +
       "</article>"
@@ -171,7 +183,7 @@ function selectHero(name) {
 }
 
 function statCell(label, value, suffix) {
-  return '<div class="stat-cell"><span>' + escapeHtml(label) + "</span><b>" + escapeHtml(value) + (suffix || "") + "</b></div>";
+  return '<div class="stat-cell"><span>' + escapeHtml(label) + "</span><b>" + (value == null ? "待补" : escapeHtml(value) + (suffix || "")) + "</b></div>";
 }
 
 function renderDetail(hero) {
@@ -206,17 +218,18 @@ function renderDetail(hero) {
       (portrait ? '<img class="detail-portrait" src="' + portrait + '" alt="">' : "") +
       '<div style="min-width:0;flex:1">' +
         '<h2 class="detail-name">' + escapeHtml(hero.name) +
-          '<span class="school-tag" style="color:var(--gold);border-color:rgba(231,189,97,.35)">' + escapeHtml(hero.tier || "?") + " 级</span>" +
+          '<span class="school-tag" style="color:var(--gold);border-color:rgba(231,189,97,.35)">' + (hero.tier === "?" ? "未定级" : escapeHtml(hero.tier) + " 级") + "</span>" +
         "</h2>" +
-        '<div class="detail-role">' + escapeHtml(hero.role || "") + " · 难度 " + escapeHtml(DIFFICULTY[hero.difficulty] || "中等") + "</div>" +
+        '<div class="detail-role">' + escapeHtml(hero.role || "") + (hero.difficulty ? " · 难度 " + escapeHtml(DIFFICULTY[hero.difficulty]) : "") + "</div>" +
         '<div class="detail-meta">' +
           (hero.has_guide ? '<span class="school-tag" style="color:#b8f2df;border-color:rgba(103,216,178,.3)">有攻略</span>' : '<span class="school-tag">暂无攻略</span>') +
           '<span class="school-tag">' + (hero.core_cards || []).length + " 张核心卡</span>" +
         "</div>" +
       "</div>" +
-      '<div class="detail-power"><b>' + escapeHtml(hero.power || 0) + "</b><span>POWER</span></div>" +
+      '<div class="detail-power"><b>' + escapeHtml(hero.power ?? "待补") + "</b><span>POWER</span></div>" +
     "</div>" +
     '<p class="detail-summary">' + escapeHtml(hero.summary || "") + "</p>" +
+    (hero.tier_source ? '<p class="tiny-note">强度依据 · ' + escapeHtml(hero.tier_source) + "</p>" : "") +
     '<div class="detail-section"><div class="detail-title">基础面板</div><div class="stat-grid">' +
       statCell("生命", stats.hp) + statCell("攻击", stats.attack) + statCell("攻速", stats.attack_speed, "/s") +
       statCell("回能", stats.energy_regen, "/s") + statCell("闪避", stats.dodge, "%") + statCell("暴击", stats.crit, "%") +
@@ -229,8 +242,8 @@ function renderDetail(hero) {
         (hero.ultimate_icon ? '<img class="skill-icon" src="' + portraitUrl(hero.ultimate_icon) + '" alt="">' : "") +
         '<div><b>大招</b><p>' + escapeHtml(hero.ultimate || "—") + "</p></div></div>" +
     "</div>" +
-    '<div class="detail-section"><div class="detail-title">推荐流派</div>' + (schoolRows || '<p class="tiny-note">暂无流派数据</p>') + "</div>" +
-    '<div class="detail-section"><div class="detail-title">核心卡 · 优先围绕主系抓取</div><div class="core-list">' + (core || '<p class="tiny-note">暂无匹配卡牌</p>') + "</div></div>" +
+    '<div class="detail-section"><div class="detail-title">推荐流派</div>' + (schoolRows || '<p class="tiny-note">无推荐流派</p>') + "</div>" +
+    (core ? '<div class="detail-section"><div class="detail-title">核心卡 · 优先围绕主系抓取</div><div class="core-list">' + core + "</div></div>" : "") +
     '<div class="detail-section"><div class="detail-title">怕的体系</div><div class="counter-list">' + counters + "</div></div>" +
     '<div class="detail-section"><div class="detail-title">攻略</div><div id="guideSlot"><p class="tiny-note">加载攻略…</p></div></div>';
   $$("#heroDetail img").forEach((img) => img.addEventListener("error", onArtError));
@@ -282,6 +295,25 @@ function renderCards() {
       '<div class="lib-card-foot"><span>卡池数量 ' + escapeHtml(card.pool || 0) + "</span><span>" + (card.faction_ids || []).length + " 流派</span></div>" +
     "</article>"
   )).join("") || '<p class="tiny-note">没有匹配的卡牌</p>';
+}
+
+function renderTreasures() {
+  const query = $("#treasureSearch").value.trim();
+  const selected = $("#treasureStage").value;
+  const stages = state.catalog.stages.filter((s) => !selected || s.id === selected);
+  const rows = state.catalog.treasures.filter(({name, effects, available_stages}) =>
+    stages.some(({id}) => available_stages.includes(id) && (name.includes(query) || effects[id].includes(query)))
+  );
+  $("#treasureCount").textContent = rows.length + " 种宝物";
+  const label = (s) => escapeHtml(s.name + " · " + s.timing);
+  const headers = stages.map((s) => '<th scope="col">' + label(s) + "</th>").join("");
+  const body = rows.map(({name, effects}) => {
+    const cells = stages.map((s) => '<td data-stage="' + label(s) + '">' +
+      (effects[s.id] ? escapeHtml(effects[s.id]) : '<span>该阶段不出现</span>') + "</td>").join("");
+    return '<tr><th scope="row">' + escapeHtml(name) + "</th>" + cells + "</tr>";
+  }).join("");
+  $("#treasureTable").innerHTML = '<thead><tr><th scope="col">宝物名称</th>' + headers +
+    "</tr></thead><tbody>" + body + "</tbody>";
 }
 
 function renderRules() {

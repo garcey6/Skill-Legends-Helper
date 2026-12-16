@@ -382,9 +382,9 @@ function renderResult(result, options = {}) {
       '<div class="verdict-copy">' +
         '<div class="verdict-label">本局首选</div>' +
         '<div class="verdict-name">' + escapeHtml(top.name) +
-          '<span class="tier">' + escapeHtml(top.tier || "?") + " 级</span>" +
+          '<span class="tier">' + (top.tier === "?" ? "未定级" : escapeHtml(top.tier) + " 级") + "</span>" +
         "</div>" +
-        '<div class="verdict-sub">' + escapeHtml(top.role || "") + " · 难度 " + escapeHtml(DIFFICULTY_TEXT[top.difficulty] || "中等") +
+        '<div class="verdict-sub">' + escapeHtml(top.role || "") + (top.difficulty ? " · 难度 " + escapeHtml(DIFFICULTY_TEXT[top.difficulty]) : "") +
           (mainSchools ? " · 路线 " + escapeHtml(mainSchools) : "") +
         "</div>" +
       "</div>" +
@@ -393,7 +393,7 @@ function renderResult(result, options = {}) {
     '<p class="verdict-text">' + escapeHtml(result.verdict) + "</p>" +
     '<div class="verdict-tags">' +
       '<span class="tag conf-' + escapeHtml(top.confidence) + '">' + escapeHtml(conf) + "</span>" +
-      '<span class="tag">' + escapeHtml(top.tier || "?") + " 级强度</span>" +
+      '<span class="tag">' + (top.tier === "?" ? "强度待补" : escapeHtml(top.tier) + " 级强度") + "</span>" +
       '<span class="tag">' + (top.has_guide ? "攻略已入库" : "暂无完整攻略") + "</span>" +
       '<span class="tag">领先 ' + escapeHtml(result.margin) + " 分</span>" +
     "</div>" +
@@ -464,7 +464,7 @@ function buildCard(card, index) {
       (portrait ? '<img class="rec-portrait" src="' + portrait + '" alt="">' : "") +
       '<div class="rec-name">' +
         "<h3>" + escapeHtml(card.name) +
-          '<span class="tag">' + escapeHtml(card.tier || "?") + " 级</span>" +
+          '<span class="tag">' + (card.tier === "?" ? "未定级" : escapeHtml(card.tier) + " 级") + "</span>" +
           (index === 0 ? '<span class="tag" style="color:#f2d18c;border-color:rgba(231,189,97,.3);background:rgba(231,189,97,.08)">首选</span>' : "") +
         "</h3>" +
         "<p>" + escapeHtml(card.role || "") + " · " + (card.has_guide ? "有攻略" : "暂无攻略") + skillIcons + "</p>" +
@@ -472,7 +472,7 @@ function buildCard(card, index) {
       '<div class="rec-score"><b>' + escapeHtml(card.score) + "</b><span>" + escapeHtml(CONFIDENCE_TEXT[card.confidence] || "备选") + "</span></div>" +
     "</div>" +
     '<div class="meters">' +
-      meter("基础强度", b.base) + meter("流派契合", b.synergy) +
+      meter(card.power == null ? "默认基础分" : "基础强度", b.base) + meter("流派契合", b.synergy) +
       meter("本局环境", b.environment) + meter("版本数据", b.meta) +
     "</div>" +
     (reasons ? '<ul class="rec-reasons">' + reasons + "</ul>" : "") +

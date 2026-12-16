@@ -98,7 +98,7 @@ class Advisor:
             "difficulty": hero.get("difficulty", 2),
             "tier": hero.get("tier", "?"),
             "tier_source": hero.get("tier_source", ""),
-            "power": hero.get("power", 0),
+            "power": hero.get("power"),
             "portrait": hero.get("portrait", ""),
             "art": hero.get("art", ""),
             "talent_icon": hero.get("talent_icon", ""),
@@ -173,7 +173,7 @@ class Advisor:
         env -= 14.0 * len(main_banned)
         for sid in hero.get("weak_to") or []:
             env += 7.0 if sid in banned_set else -7.0
-        if not any(sid in enabled_set for sid in aff):
+        if aff and not any(sid in enabled_set for sid in aff):
             env -= 12.0
         env = _clamp(env)
 
@@ -240,6 +240,8 @@ class Advisor:
 
     def _risks(self, hero: Dict[str, Any], scored: Dict[str, Any], enabled: List[str], banned: List[str]) -> List[str]:
         risks: List[str] = []
+        if "power" not in hero:
+            risks.append("基础面板待补，评分暂用默认基础分，流派按技能推导。")
         for school, weight in scored["banned_affinity"]:
             if weight >= 0.6:
                 risks.append("%s 被禁用，主体系无法满配。" % school["name"])
@@ -277,7 +279,7 @@ class Advisor:
             plan.append("主路线：%s" % names[0])
             if len(names) > 1:
                 plan.append("副路线：%s" % " / ".join(names[1:]))
-        else:
+        elif hero.get("schools"):
             plan.append("本局没有高度契合的流派，建议换人。")
         opening = self._section_text(hero["name"], "开局抓牌")
         bullets = self._first_bullets(opening, 2)
@@ -305,8 +307,8 @@ class Advisor:
             )
         return out
 
-    def _confidence(self, scored: Dict[str, Any], margin: float, has_guide: bool) -> str:
-        if not has_guide:
+    def _confidence(self, scored: Dict[str, Any], margin: float, has_evidence: bool) -> str:
+        if not has_evidence:
             return "low"
         if margin >= 4 and scored["score"] >= 70:
             return "high"
@@ -371,7 +373,7 @@ class Advisor:
                     "name": hero["name"],
                     "tier": hero.get("tier", "?"),
                     "role": hero.get("role", ""),
-                    "power": hero.get("power", 0),
+                    "power": hero.get("power"),
                     "difficulty": hero.get("difficulty", 2),
                     "portrait": hero.get("portrait", ""),
                     "art": hero.get("art", ""),
@@ -380,7 +382,7 @@ class Advisor:
                     "summary": hero.get("summary", ""),
                     "score": scored["score"],
                     "breakdown": scored["breakdown"],
-                    "confidence": self._confidence(scored, margin, guide is not None) if rank == 1 else "backup",
+                    "confidence": self._confidence(scored, margin, guide is not None and "power" in hero) if rank == 1 else "backup",
                     "has_guide": guide is not None,
                     "guide_title": guide.title if guide else "",
                     "stats": hero.get("stats", {}),
@@ -398,7 +400,7 @@ class Advisor:
         env_notes = self._environment_notes(enabled, banned)
         top = cards[0] if cards else {}
         if cards and len(cards) > 1 and margin < 3:
-            verdict = "三个英雄的评分非常接近，建议优先选择你最熟练、且主系开放的英雄。"
+            verdict = "前两位英雄评分接近，优先选你更熟悉的英雄。"
         elif cards:
             verdict = "建议首选 %s：%s" % (top["name"], top["reasons"][0] if top["reasons"] else "本局契合度最高。")
         else:

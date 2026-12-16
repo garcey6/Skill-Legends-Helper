@@ -31,7 +31,7 @@ DEFAULT_OUT = ROOT / "dist"
 DEFAULT_WORK = ROOT / "build" / "release"
 
 RUNTIME_PATTERNS = (
-    "data/heroes.json", "data/cards.json", "data/schools.json", "data/rules.json",
+    "data/heroes.json", "data/cards.json", "data/schools.json", "data/rules.json", "data/treasures.json",
     "data/art/**/*.png", "data/recognize/*.json", "data/templates/**/*.png", "data/guides/*.md",
     "static/*.html", "static/*.css", "static/*.js", "static/*.png",
     "assets/brand/app.ico", "assets/brand/window.png",

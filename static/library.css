@@ -161,6 +161,15 @@
 .rule-school b { color: #dce4ee; font-size: 11.5px; }
 .rule-school p { margin: 4px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.7; }
 
+#treasureChoices { font-size: 13px; color: var(--muted); margin: 0; }
+#treasureTable { width: 100%; table-layout: fixed; border-spacing: 0; text-align: left; font-size: 14px; line-height: 1.7; }
+#treasureTable th, #treasureTable td { padding: 14px; border-bottom: 1px solid var(--line); }
+#treasureTable thead th { position: sticky; top: 0; background: var(--panel-solid); color: var(--gold); }
+#treasureTable thead th:first-child { width: 15%; }
+#treasureTable td { color: #c5cfdb; vertical-align: top; overflow-wrap: anywhere; }
+#treasureTable td span { color: var(--muted); }
+#treasureTable tbody tr:hover { background: var(--gold-soft); }
+
 @media (max-width: 1180px) {
   .lib-layout { grid-template-columns: 1fr; }
   .hero-detail { position: static; max-height: none; }
@@ -168,6 +177,10 @@
   .card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
+  #treasureTable thead { display: none; }
+  #treasureTable tr, #treasureTable th, #treasureTable td { display: block; }
+  #treasureTable th { background: var(--panel-solid); color: var(--gold); }
+  #treasureTable td::before { content: attr(data-stage); display: block; color: var(--teal); font-size: 12px; }
   .lib-workspace { padding-left: 16px; padding-right: 16px; }
   .lib-heading { flex-direction: column; align-items: flex-start; }
   .hero-grid, .card-grid { grid-template-columns: 1fr; }

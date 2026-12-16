@@ -18,7 +18,7 @@
       <div class="brand-mark">选</div>
       <div class="brand-copy">
         <h1>选技大乱斗 <span>英雄图鉴</span></h1>
-        <p>60 英雄 · 156 张卡牌 · 13 流派 · 核心卡与克制关系</p>
+        <p>62 英雄 · 156 张卡牌 · 13 流派 · 核心卡与克制关系</p>
       </div>
     </div>
     <div class="top-actions">
@@ -27,6 +27,7 @@
       <a class="btn ghost" href="/">开局分析</a>
       <a class="btn ghost" href="/library#heroes" data-nav="heroes">英雄</a>
       <a class="btn ghost" href="/library#cards" data-nav="cards">卡牌</a>
+      <a class="btn ghost" href="/library#treasures" data-nav="treasures">宝物</a>
       <a class="btn ghost" href="/library#rules" data-nav="rules">规则</a>
     </div>
   </header>
@@ -86,6 +87,23 @@
       <div id="cardGrid" class="card-grid"></div>
     </section>
 
+    <section id="treasuresView" class="lib-view" hidden>
+      <div class="lib-heading">
+        <div>
+          <span class="eyebrow">TREASURES</span>
+          <h2>宝物库</h2>
+        </div>
+        <p id="treasureChoices"></p>
+      </div>
+      <div class="lib-toolbar">
+        <input id="treasureSearch" class="lib-input" type="search" aria-label="搜索宝物" placeholder="搜索宝物名称或效果…" autocomplete="off">
+        <select id="treasureStage" class="lib-select" aria-label="选择宝物阶段"><option value="">对比三个阶段</option></select>
+        <span id="treasureCount" class="lib-count" aria-live="polite"></span>
+      </div>
+      <p class="tiny-note">部分宝物只在指定阶段出现。选择阶段后只显示该阶段可能出现的宝物。</p>
+      <table id="treasureTable" aria-label="宝物阶段效果"></table>
+    </section>
+
     <section id="rulesView" class="lib-view" hidden>
       <div class="lib-heading">
         <div>
@@ -99,7 +117,7 @@
   </main>
 
   <footer class="footer">
-    <span>本地运行 · 数据来自你提供的英雄/卡牌/规则表</span>
+    <span>本地运行 · 数据来自游戏表格、公告和截图</span>
     <span class="dot"></span>
     <a href="/">返回开局分析</a>
   </footer>

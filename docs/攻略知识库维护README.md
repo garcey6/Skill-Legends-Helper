@@ -1,6 +1,6 @@
 # 攻略知识库维护README
 
-知识库包含60位英雄的主副流派方案、每系18种候选卡的优先级，以及13流派的基础值和原始描述模板。数据基于仓库提交`2922416928acb75c3059f9aae677d81ea63bfd6b`，社区检索截至2026-11-09。
+知识库包含62位英雄的主副流派方案、每系18种候选卡的优先级，以及13流派的基础值和原始描述模板。英雄按[公告修订](../data/source/hero_updates.json)补录。原始数据基于仓库提交`2922416928acb75c3059f9aae677d81ea63bfd6b`，社区检索截至2026-11-09。
 
 阅读入口：[全英雄构筑速查](全英雄构筑速查.md)、[网站版与浮窗完整教程](网站版与浮窗助手版完整教程.md)、[规则核对](规则与数据核对.md)、[社区来源及版本差异](社区来源与版本差异.md)。
 
@@ -10,7 +10,7 @@
 
 |文件或目录|用途|
 |---|---|
-|`data/guides/`|60篇可由原项目直接加载的Markdown攻略|
+|`data/guides/`|62篇可由原项目直接加载的Markdown攻略|
 |`data/curated_plans.json`|逐英雄的流派、判定依据、核心卡、例外和来源引用|
 |`data/sources.json`|社区与官方链接、日期、用途和版本限制|
 |`data/hero_builds.json`|生成的完整卡池、分品阶顺序和共享卡去重结果|
@@ -32,12 +32,12 @@ python tools/index_wiki.py "$folder/wiki.html"
 
 ## 更新与生成
 
-先修改`data/curated_plans.json`中的方案与`data/sources.json`中的来源；需要调整卡牌理由或排序时，再改`tools/build_guides.py`。不要修改源表以迎合既有攻略。
+公告字段在 `data/source/hero_updates.json` 维护，修改后先运行 `python tools/import_game_data.py`。再修改`data/curated_plans.json`中的方案与`data/sources.json`中的来源；需要调整卡牌理由或排序时，再改`tools/build_guides.py`。不要修改源表以迎合既有攻略。
 
 ```powershell
 # 步骤1：进入项目根目录，按自己的实际路径修改。
 Set-Location 'D:\Games\Skill-Legends-Helper'
-# 步骤2：生成60篇攻略、13个流派目录、导航和审计记录。
+# 步骤2：生成62篇攻略、13个流派目录、导航和审计记录。
 python -X utf8 tools/build_guides.py
 # 步骤3：检查生成差异，保存自己认可的内容后再提交。
 git diff --stat

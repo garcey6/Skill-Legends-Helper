@@ -79,6 +79,10 @@ python tools/run_accuracy.py --meta samples/validation/holdout/meta.json --stric
 层**。图像阈值、模板匹配、闭集校正、评分与准确率必须由代码实现并有回归测试。把识别判定
 交给模型即兴判断，会让 holdout 失去意义，也无法验收。
 
+### 英雄公告复核
+
+公告修订保存在 `data/source/hero_updates.json`。保留工作簿原始记录，导入后逐项比对受影响的属性和技能，再生成并校验攻略。新英雄的面板、官方标签、图片和选人截图分别登记缺项。补充面板后核对基础分。技能图标保留透明边角，导入后用 `/api/art-check` 核对完整性。缺失字模只能按真实识别素材核验，公告文字截图不能作为选人名牌样本。
+
 ### 攻略来源复核
 
 更新百科时先用 `tools/index_wiki.py` 核对公开页快照、技能名与流派标签，再审阅逐英雄建议。保留原表数值和版本差异。运行 `tools/build_guides.py`、`tools/verify_guides.py` 及 `tests/test_wiki_guides.py`，覆盖双系与单系推荐。性能报告分开记录首次建索引、全库查询和真实推荐入口。
@@ -102,3 +106,7 @@ python tools/run_accuracy.py --meta samples/validation/holdout/meta.json --stric
 - 不提交 `data/settings.json`、`data/server_url.txt`、截图上传目录、构建产物或任何密钥。
 
 八荣八耻见 [AGENTS](AGENTS.md#协作原则八荣八耻)。
+
+## 9. 宝物校验
+
+新增宝物需核全所有可出现阶段，按截图标题和阶段标识录入 `data/source/treasures.csv`，不得按文件顺序推断阶段。运行 `python tools/build_treasures.py` 和 `python -m pytest tests/test_treasures.py tests/test_api.py -q`。同名同阶段出现不同效果时先回查原图。

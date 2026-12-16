@@ -1,4 +1,4 @@
-"""按步骤生成60位英雄攻略和13流派卡池；仅使用Python标准库。"""
+"""按步骤生成全英雄攻略和13流派卡池；仅使用Python标准库。"""
 from __future__ import annotations
 
 import argparse
@@ -18,7 +18,7 @@ SOURCE_FILES = {
 }
 SOURCE_FILES.update({
     name: SNAPSHOT / "source" / name
-    for name in ("游戏规则.txt", "卡牌库.xlsx", "选技英雄数据.xlsx")
+    for name in ("游戏规则.txt", "卡牌库.xlsx", "选技英雄数据.xlsx", "hero_updates.json")
 })
 SOURCE_FILES.update({name: SNAPSHOT / name for name in ("curated_plans.json", "wiki_index.json", "sources.json")})
 AS_OF = "2026-12-15"
@@ -205,8 +205,10 @@ def constraints(plan):
     return out or ["对照伤害统计寻找短板，再购买对应的防御或反制组件。"]
 
 
-def build_one(hero, plan, cards, schools, sources, wiki):
+def build_one(hero, plan, cards, schools, sources, wiki, updates):
     """步骤9：输出攻略正文和机器可读的去重卡组，保持hero字段兼容原知识库。"""
+    is_new = any(h["name"] == hero["name"] for h in updates["new_heroes"])
+    updated = hero["name"] in updates["changes"] or is_new
     names = [schools[x]["name"] for x in plan["schools"]]
     by_id = {c["id"]: c for c in cards}
     selected_ids = {c["id"] for c in cards if set(c["faction_ids"]) & set(plan["schools"])}
@@ -215,15 +217,39 @@ def build_one(hero, plan, cards, schools, sources, wiki):
     focus_cards = [by_id[cid] for cid in plan["focus"]]
     stage = {r: [c for c in focus_cards if c["rarity"] == r] for r in (1, 2, 3)}
     sequence = lambda r: " → ".join(c["name"] for c in stage[r]) or "按下表条件选取"
-    shared = [c for c in cards if set(plan["schools"]).issubset(c["faction_ids"])]
+    shared = [c for c in cards if names and set(plan["schools"]).issubset(c["faction_ids"])]
     text = ["---", f"hero: {hero['name']}", f"title: {hero['name']} {'与'.join(names)}构筑攻略",
-            f"schools: {', '.join(names)}", 'patch: "仓库2026.11数据快照"',
-            "source: 仓库原表、选技百科免费精简版与社区资料", f"updated: {AS_OF}",
-            "evidence_status: 机制推导与社区交叉核对，未经实战胜率验证", "---", "",
+            f"schools: {', '.join(names) or '[]'}",
+            'patch: "英雄公告修订，卡牌沿用2026.11原表"' if updated else 'patch: "仓库2026.11数据快照"',
+            "source: 英雄公告、卡牌原表与选技百科" if updated else "source: 仓库原表、选技百科免费精简版与社区资料",
+            f"updated: {updates['as_of'] if updated else AS_OF}",
+            "evidence_status: 无推荐流派，操作建议依据技能说明" if not names else
+            "evidence_status: 流派和抓牌顺序按机制推导，未经实战胜率验证" if updated else "evidence_status: 机制推导与社区交叉核对，未经实战胜率验证", "---", "",
             f"# {hero['name']}构筑攻略", "", "## 一句话结论", "",
             plan["tactic"], "",
             "## 核心机制", "", f"- 数据库天赋：{hero['talent']}", f"- 数据库大招：{hero['ultimate']}",
-            f"- 机制边界：{plan['caution']}", "", "## 适配流派", ""]
+            f"- 机制边界：{plan['caution']}"]
+    if is_new and hero["stats"]:
+        stats = hero["stats"]
+        text += [
+            f"- 详情面板：生命{stats['hp']}，攻击{stats['attack']}，攻速{stats['attack_speed']}/秒，"
+            f"回能{stats['energy_regen']}/秒，闪避{stats['dodge']}%，暴击{stats['crit']}%。",
+            "- 强度为面板估算。",
+        ]
+    elif is_new:
+        text.append("- 基础面板待补，评分暂用助手默认基础分。")
+    if not names:
+        text += ["", "## 适配流派", "", "无推荐流派。可根据本局开放技能和对手情况灵活选牌。",
+                 "", "## 开局抓牌", "", f"- {plan['opening']}",
+                 "", "## 常见失误", "", f"- {plan['caution']}",
+                 "", "## 数据出处", "", "- [英雄公告修订记录](../source/hero_updates.json)",
+                 f"- [选技百科·相关机制]({wiki['url']}#{plan['mechanic']})"]
+        return "\n".join(text), {
+            "hero_id": hero["id"], "hero": hero["name"], "schools": [], "focus": [],
+            "pools": {}, "unique_card_ids": [], "shared_card_ids": [],
+            "basis": "hero_mechanics", "community_refs": [],
+        }
+    text += ["", "## 适配流派", ""]
     for role, sid, why in zip(("主系", "副系"), plan["schools"], plan["rationale"]):
         school = schools[sid]
         text.append(f"- {role} {school['name']}（ID {school['faction_id']} / {sid}）：{why}")
@@ -246,7 +272,7 @@ def build_one(hero, plan, cards, schools, sources, wiki):
     text += ["## 宝物与技能选择", "",
              "- 核心组件难找时偏向可增加刷新或定向找牌机会的宝物；缺持续资源时再考虑经济。",
              "- 血量不足时优先能让当前构筑活过启动的保命效果，不能把存满利息设为无条件目标。",
-             "- 本仓库没有完整宝物数据库，故不编造宝物倍率、组合限制或必选榜；按客户端当前效果核对。", "",
+             "- 选完英雄后、第5回合和第10回合各选一次宝物。普通用户三选一，通行证用户四选一。同名宝物的效果可在图鉴的宝物库按阶段核对。", "",
              "## 克制关系", ""] + ["- " + x for x in constraints(plan)]
     text += ["", "## 禁用流派与转型", ""]
     for sid, name, why in zip(plan["schools"], names, plan["rationale"]):
@@ -268,7 +294,7 @@ def build_one(hero, plan, cards, schools, sources, wiki):
              f"- 百科普通牌速查：{links}。",
              "- 社区帖子沿用 2026-11-09 核对结果，仅供构筑参考。", "",
              "## 数据出处与使用教程", "",
-             f"- [固定版本英雄数据]({REPO}/blob/{COMMIT}/data/heroes.json)",
+             "- [英雄公告修订记录](../source/hero_updates.json)" if updated else f"- [固定版本英雄数据]({REPO}/blob/{COMMIT}/data/heroes.json)",
              f"- [固定版本卡牌数据]({REPO}/blob/{COMMIT}/data/cards.json)",
              "- [网站版与浮窗助手版完整教程](../../docs/网站版与浮窗助手版完整教程.md)",
              "- [规则、倍率和双流派核对](../../docs/规则与数据核对.md)",
@@ -316,24 +342,29 @@ def main():
     hero_data = read_json(SNAPSHOT / "heroes.json")
     card_data = read_json(SNAPSHOT / "cards.json")
     school_data = read_json(SNAPSHOT / "schools.json")
+    updates = read_json(SOURCE_FILES["hero_updates.json"])
     plans = read_json(ROOT / "data/curated_plans.json")["plans"]
     sources = {x["id"]: x for x in read_json(ROOT / "data/sources.json")["sources"]}
     heroes, cards = hero_data["heroes"], card_data["cards"]
     schools = {s["id"]: s for s in school_data["schools"]}
     by_plan = {p["hero"]: p for p in plans}
-    assert len(heroes) == len(by_plan) == 60
+    assert len(heroes) == len(by_plan) == len(plans) == hero_data["meta"]["count"]
     assert {h["name"] for h in heroes} == set(by_plan)
     assert len(cards) == len({c["id"] for c in cards}) == 156
     assert set(NOTES) == {c["id"] for c in cards}
     for sid in schools:
         assert Counter(c["rarity"] for c in cards if sid in c["faction_ids"]) == {1: 14, 2: 3, 3: 1}
-    for p in plans:
+    for hero in heroes:
+        p = by_plan[hero["name"]]
+        if not hero["schools"]:
+            assert not p["schools"] and not p["focus"] and not p["rationale"]
+            continue
         assert len(p["schools"]) == len(set(p["schools"])) == 2
         assert set(p["schools"]) <= set(schools)
         assert len(p["rationale"]) == 2 and len(p["focus"]) == len(set(p["focus"]))
         assert all(x in sources for x in p["community_refs"])
 
-    # 步骤12：生成60篇兼容知识库的攻略、去重卡组和全英雄导航。
+    # 步骤12：生成兼容知识库的攻略、去重卡组和全英雄导航。
     wiki = read_json(SNAPSHOT / "wiki_index.json")
     if set(wiki["skills"]) != {c["name"] for c in cards} or len(set(wiki["mechanics"])) != 91:
         raise ValueError("百科条目与本地卡牌不匹配")
@@ -341,16 +372,17 @@ def main():
         if p["mechanic"] not in wiki["mechanics"] or not p["tactic"] or not p["opening"]:
             raise ValueError(f"{p['hero']}缺少机制依据或开局建议")
     builds = []
-    index = ["# 全英雄构筑速查", "", "60位英雄均来自指定仓库。每位给出一组主副流派候选及完整卡池；机制推导不等于实战最优。鬼牌的路线须先满足复制对象条件。", "",
+    index = ["# 全英雄构筑速查", "", f"共{len(heroes)}位英雄。野狼猎手和部落战魂无推荐流派。主副流派均为构筑建议，鬼牌的路线须先满足复制对象条件。", "",
              "|英雄|默认主系|默认副系|开局与转向|", "|---|---|---|---|"]
     for hero in heroes:
         p = by_plan[hero["name"]]
-        body, record = build_one(hero, p, cards, schools, sources, wiki)
+        body, record = build_one(hero, p, cards, schools, sources, wiki, updates)
         write_text(ROOT / "data/guides" / (hero["name"] + ".md"), body)
         builds.append(record)
-        index.append(f"|[{hero['name']}](../data/guides/{hero['name']}.md)|{schools[p['schools'][0]]['name']}|{schools[p['schools'][1]]['name']}|{p['opening']}|")
+        main, secondary = [schools[s]["name"] for s in p["schools"]] or ["无", "无"]
+        index.append(f"|[{hero['name']}](../data/guides/{hero['name']}.md)|{main}|{secondary}|{p['opening']}|")
     write_text(ROOT / "docs/全英雄构筑速查.md", "\n".join(index))
-    write_text(ROOT / "data/hero_builds.json", json.dumps({"as_of": AS_OF, "builds": builds}, ensure_ascii=False, indent=2))
+    write_text(ROOT / "data/hero_builds.json", json.dumps({"as_of": updates["as_of"], "builds": builds}, ensure_ascii=False, indent=2))
 
     # 步骤13：导出13个不带英雄偏好的候选池，保留基础值和原始模板以便核查。
     for sid, school in schools.items():
@@ -365,7 +397,7 @@ def main():
         write_text(ROOT / "docs/流派卡池" / (school["name"] + ".md"), "\n".join(lines))
 
     # 步骤14：记录来源哈希和统计，不把未知倍率或示例排名包装为已验证事实。
-    audit = {"as_of": AS_OF, "repository": REPO, "commit": COMMIT,
+    audit = {"as_of": updates["as_of"], "repository": REPO, "commit": COMMIT,
              "hero_count": len(heroes), "unique_cards": len(cards), "school_count": len(schools),
              "rarities": dict(Counter(c["rarity_name"] for c in cards)),
              "dual_school_cards": sum(len(c["faction_ids"]) == 2 for c in cards),

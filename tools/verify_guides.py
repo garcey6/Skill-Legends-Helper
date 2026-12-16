@@ -38,7 +38,9 @@ def main():
     args = parser.parse_args()
     card_data = read_json(SNAPSHOT / "cards.json")
     cards = {c["id"]: c for c in card_data["cards"]}
-    heroes = {h["name"]: h for h in read_json(SNAPSHOT / "heroes.json")["heroes"]}
+    hero_data = read_json(SNAPSHOT / "heroes.json")
+    heroes = {h["name"]: h for h in hero_data["heroes"]}
+    updates = read_json(SOURCE_FILES["hero_updates.json"])
     schools = {s["id"]: s for s in read_json(SNAPSHOT / "schools.json")["schools"]}
     builds = read_json(ROOT / "data/hero_builds.json")["builds"]
     audit = read_json(ROOT / "data/build_audit.json")
@@ -59,15 +61,31 @@ def main():
     # 步骤5：逐位核对60位英雄的六项属性、天赋和大招，而不是仅数行数。
     workbook = openpyxl.load_workbook(SOURCE_FILES["选技英雄数据.xlsx"], data_only=True, read_only=True)
     hero_rows = [r for r in workbook["Sheet1"].iter_rows(min_row=2, values_only=True) if clean(r[0])]
-    check(len(hero_rows) == len(heroes) == 60, "英雄总量不是60")
+    base_names = {clean(row[0]) for row in hero_rows}
+    additions = {h["name"] for h in updates["new_heroes"]}
+    check(len(hero_rows) == len(base_names) == 60, "原表英雄数量或唯一性不符")
+    check(set(updates["changes"]) <= base_names, "公告修订的英雄不在原表中")
+    check(not base_names & additions and len(additions) == len(updates["new_heroes"]), "公告英雄重复")
+    check(set(heroes) == base_names | additions, "原表与公告合并后的英雄名单不符")
+    check(len(heroes) == len(hero_data["heroes"]) == hero_data["meta"]["count"] ==
+          len({h["id"] for h in heroes.values()}), "英雄数量或ID唯一性不符")
+    for new in updates["new_heroes"]:
+        hero = heroes.get(new["name"], {})
+        for key, value in new.items():
+            check(hero.get(key) == value, f"{new['name']}公告字段不符：{key}")
     for row in hero_rows:
         hero = heroes.get(clean(row[0]))
         check(hero is not None, "原表英雄未导入：" + clean(row[0]))
         if hero is None:
             continue
+        change = updates["changes"].get(hero["name"], {})
+        if "remove_school" in change:
+            check(change["remove_school"] not in hero["schools"], hero["name"] + "仍有已移除的流派标签")
+        if "alias" in change:
+            check(change["alias"] in hero["aliases"], hero["name"] + "缺少公告别名")
         for column, field in enumerate(("hp", "attack", "attack_speed", "energy_regen", "dodge", "crit"), 1):
-            check(hero["stats"][field] == (row[column] or 0), f"{hero['name']}属性不一致：{field}")
-        check(hero["talent"] == clean(row[7]), hero["name"] + "天赋不一致")
+            check(hero["stats"][field] == change.get(field, row[column] or 0), f"{hero['name']}属性不一致：{field}")
+        check(hero["talent"] == change.get("talent", clean(row[7])), hero["name"] + "天赋不一致")
         check(hero["ultimate"] == clean(row[8]), hero["name"] + "大招不一致")
     workbook.close()
 
@@ -96,8 +114,12 @@ def main():
     workbook.close()
 
     # 步骤7：核对每篇攻略的完整候选池和双系去重，防止漏牌或把共享牌算两次。
-    check(len(builds) == 60 and {b["hero"] for b in builds} == set(heroes), "构筑未覆盖全部英雄")
+    check(len(builds) == len(heroes) and {b["hero"] for b in builds} == set(heroes), "构筑未覆盖全部英雄")
     for build in builds:
+        if not heroes[build["hero"]]["schools"]:
+            check(not any(build[key] for key in ("schools", "focus", "pools", "unique_card_ids", "shared_card_ids")),
+                  build["hero"] + "无推荐流派却绑定卡池")
+            continue
         combined = set()
         for sid, rarity_pools in build["pools"].items():
             for rarity, count in ((1, 14), (2, 3), (3, 1)):
@@ -142,6 +164,8 @@ def main():
             path = ROOT / "data/guides" / (name + ".md")
             body = path.read_text(encoding="utf-8")
             guide = parse_guide(body, path)
+            for key in ("talent", "ultimate"):
+                check(heroes[name][key] in body, name + "攻略与当前英雄技能不符：" + key)
             check(guide is not None and guide.hero == name, name + "元数据解析失败")
             check((repo / "data/guides" / path.name).read_text(encoding="utf-8") == body, name + "未同步至应用")
             results = index.search(name + " 核心机制 适配流派", hero=name, top_k=3)
@@ -150,7 +174,8 @@ def main():
 
     # 步骤10：输出可检查的核验记录；任一失败都会返回非零退出码。
     report = {"status": "PASS" if not failures else "FAIL", "checks": checks,
-              "hero_rows_compared": len(hero_rows), "card_rows_compared": len(card_rows),
+              "hero_rows_compared": len(hero_rows), "announcement_additions": len(additions),
+              "balance_updates": len(updates["changes"]), "card_rows_compared": len(card_rows),
               "school_count": len(schools), "build_count": len(builds),
               "markdown_files": len(markdown_files), "local_links_checked": link_count,
               "knowledge_base": kb_checks, "failures": failures,

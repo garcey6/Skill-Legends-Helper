@@ -1,12 +1,14 @@
 {
   "meta": {
-    "patch": "2026.11",
-    "count": 60,
-    "note": "英雄基础属性、天赋、大招来自选技英雄数据.xlsx；流派契合与强度为初始整理/面板估算，可在本文件中校正。",
+    "patch": "2026.11 + 英雄公告",
+    "updated": "2026-12-16",
+    "count": 62,
+    "note": "原始英雄表按公告修订。新英雄属性取自详情面板，野狼猎手和部落战魂无推荐流派，强度按面板估算。",
     "sources": [
       "选技英雄数据.xlsx",
       "卡牌库.xlsx",
-      "游戏规则.txt"
+      "游戏规则.txt",
+      "hero_updates.json"
     ],
     "art_note": "art/talent_icon/ultimate_icon 来自选技图片素材；portrait 仍是 147x224 游戏内识别模板。"
   },
@@ -764,6 +766,7 @@
       "power": 92,
       "schools": {
         "ultimate": 1.0,
+        "vulnerable": 1.0,
         "heal": 0.7,
         "haste": 0.6
       },
@@ -771,7 +774,7 @@
         "freeze",
         "crit"
       ],
-      "summary": "受到魔法伤害回复 2 点能量，基础回能也高，在魔法伤害满天飞的环境里回能登顶；大招流版本之子。",
+      "summary": "能量扩张按施加易伤的次数回能，每次2点。先找到持续施加易伤的手段，再用乌鸦打出伤害。",
       "portrait": "",
       "stats": {
         "hp": 1000,
@@ -781,9 +784,9 @@
         "dodge": 17,
         "crit": 16
       },
-      "talent": "每次受到魔法伤害，回复2点能量",
+      "talent": "能量扩张：每次施加易伤时，回复2点能量。",
       "ultimate": "召唤乌鸦打击敌人造成(260+易伤层数*1.5)点魔法伤害。",
-      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt",
+      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt / 用户提供的英雄更新公告截图",
       "art": "data/art/heroes/astral_mage.png",
       "talent_icon": "data/art/skills/astral_mage_talent.png",
       "ultimate_icon": "data/art/skills/astral_mage_ultimate.png"
@@ -1107,12 +1110,14 @@
     {
       "id": "hero_31",
       "name": "鬼牌希科",
-      "aliases": [],
+      "aliases": [
+        "鬼牌·希科"
+      ],
       "role": "大招法核",
       "difficulty": 3,
-      "tier": "B",
+      "tier": "C",
       "tier_source": "面板估算",
-      "power": 76.9,
+      "power": 75.7,
       "schools": {
         "ultimate": 0.7,
         "spirit": 0.6,
@@ -1122,10 +1127,10 @@
         "freeze",
         "crit"
       ],
-      "summary": "大招法核。天赋：主动使用：选择一名场上英雄复制其天赋。（天赋大招不能复制同名英雄）；大招：主动使用：选择一名场上英雄复制其大招。（天赋大招不能复制同名英雄）",
+      "summary": "基础生命1100。天赋和大招要从两位不同的英雄复制，选好组合再投入对应流派。",
       "portrait": "",
       "stats": {
-        "hp": 1200,
+        "hp": 1100,
         "attack": 21,
         "attack_speed": 2.0,
         "energy_regen": 10,
@@ -1134,7 +1139,7 @@
       },
       "talent": "主动使用：选择一名场上英雄复制其天赋。（天赋大招不能复制同名英雄）",
       "ultimate": "主动使用：选择一名场上英雄复制其大招。（天赋大招不能复制同名英雄）",
-      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt",
+      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt / 用户提供的英雄更新公告截图",
       "art": "data/art/heroes/hero_31.png",
       "talent_icon": "data/art/skills/hero_31_talent.png",
       "ultimate_icon": "data/art/skills/hero_31_ultimate.png"
@@ -1223,14 +1228,13 @@
       "power": 74.7,
       "schools": {
         "basic": 1.0,
-        "haste": 0.8,
-        "ultimate": 0.5
+        "haste": 0.8
       },
       "weak_to": [
         "freeze",
         "dodge"
       ],
-      "summary": "普攻输出。天赋：每次释放大招后，提升30%攻击速度，持续3秒；大招：召唤闪电瞬间打击敌人，造成200点魔法伤害，同时本场战斗增加自身6点",
+      "summary": "普攻输出。每次释放大招后攻速提高30%，持续3秒。闪电还会叠加本场攻击力，优先强化普攻和急速。",
       "portrait": "",
       "stats": {
         "hp": 1000,
@@ -1242,7 +1246,7 @@
       },
       "talent": "每次释放大招后，提升30%攻击速度，持续3秒。",
       "ultimate": "召唤闪电瞬间打击敌人，造成200点魔法伤害，同时本场战斗增加自身6点攻击力，可叠加。",
-      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt",
+      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt / 用户提供的英雄更新公告截图",
       "art": "data/art/heroes/hero_34.png",
       "talent_icon": "data/art/skills/hero_34_talent.png",
       "ultimate_icon": "data/art/skills/hero_34_ultimate.png"
@@ -2089,7 +2093,7 @@
         "freeze",
         "shield"
       ],
-      "summary": "每 3 秒获得急速层数，大招消耗急速打爆发；急速流与回能装成型后频率极高。",
+      "summary": "每2秒按自身周期技能数获得急速。大招消耗当前急速的30%，连续施放时要留意补充速度。",
       "portrait": "",
       "stats": {
         "hp": 1000,
@@ -2099,9 +2103,9 @@
         "dodge": 17,
         "crit": 17
       },
-      "talent": "每过3秒，获得（20+自身周期技能数*10）层急速。",
+      "talent": "每过2秒，获得（20+自身周期技能数*10）层急速。",
       "ultimate": "瞬间消耗自身30%急速，对敌人造成（150+本次技能消耗急速层数*200%）点魔法伤害。",
-      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt",
+      "source": "选技英雄数据.xlsx / 卡牌库.xlsx / 游戏规则.txt / 用户提供的英雄更新公告截图",
       "art": "data/art/heroes/shadow_swordsman.png",
       "talent_icon": "data/art/skills/shadow_swordsman_talent.png",
       "ultimate_icon": "data/art/skills/shadow_swordsman_ultimate.png"
@@ -2175,6 +2179,62 @@
       "art": "data/art/heroes/hero_60.png",
       "talent_icon": "data/art/skills/hero_60_talent.png",
       "ultimate_icon": "data/art/skills/hero_60_ultimate.png"
+    },
+    {
+      "stats": {
+        "hp": 1200,
+        "attack": 26,
+        "attack_speed": 2.2,
+        "energy_regen": 9,
+        "dodge": 15,
+        "crit": 17
+      },
+      "id": "wolf_hunter",
+      "name": "野狼猎手",
+      "role": "胜场经济与控制",
+      "summary": "胜利后从敌人处掠夺金币，每次最多60金币。绳网提供2秒控制，可在敌人无法闪避时集中普攻。",
+      "talent": "每次战斗胜利后从敌人处掠夺（20+胜利场次*10）金币，最多不超过60金币。",
+      "ultimate": "扔出绳索网住敌人，使其眩晕2秒（无法普攻、闪避、释放大招）。",
+      "aliases": [],
+      "difficulty": null,
+      "tier": "B",
+      "tier_source": "面板估算",
+      "schools": {},
+      "weak_to": [],
+      "portrait": "",
+      "source": "用户提供的英雄更新公告截图 / 用户提供的两位英雄详情面板截图",
+      "power": 79.8,
+      "art": "data/art/heroes/wolf_hunter.png",
+      "talent_icon": "data/art/skills/wolf_hunter_talent.png",
+      "ultimate_icon": "data/art/skills/wolf_hunter_ultimate.png"
+    },
+    {
+      "stats": {
+        "hp": 1200,
+        "attack": 21,
+        "attack_speed": 2.4,
+        "energy_regen": 10,
+        "dodge": 17,
+        "crit": 14
+      },
+      "id": "tribal_soul",
+      "name": "部落战魂",
+      "role": "玩家伤害与魔法爆发",
+      "summary": "玩家伤害每提高1点，光矛的基础公式就多40点魔法伤害。战败时只有一半概率保住玩家伤害。",
+      "talent": "造成的玩家伤害增加1点。战斗失败时，有50%的概率不减少玩家伤害。",
+      "ultimate": "向敌人投掷光矛，造成（200+玩家伤害*40）点魔法伤害。",
+      "aliases": [],
+      "difficulty": null,
+      "tier": "B",
+      "tier_source": "面板估算",
+      "schools": {},
+      "weak_to": [],
+      "portrait": "",
+      "source": "用户提供的英雄更新公告截图 / 用户提供的两位英雄详情面板截图",
+      "power": 77.8,
+      "art": "data/art/heroes/tribal_soul.png",
+      "talent_icon": "data/art/skills/tribal_soul_talent.png",
+      "ultimate_icon": "data/art/skills/tribal_soul_ultimate.png"
     }
   ]
 }

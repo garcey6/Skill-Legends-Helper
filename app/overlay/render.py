@@ -294,7 +294,9 @@ def _render_hero_section(
     )
     meta_line = role + (" · 路线 " + route if route else "") + (" · " + conf if conf else "")
     draw.text((116, top + 48), meta_line, font=_font(12), fill=MUTED)
-    if not card.get("has_guide"):
+    if "power" in card and card["power"] is None:
+        draw.text((116, top + 67), "面板待补，流派和评分仅供参考", font=_font(9), fill=(206, 160, 98))
+    elif not card.get("has_guide"):
         draw.text((116, top + 67), "暂无完整攻略，结论仅供参考", font=_font(9), fill=(206, 160, 98))
 
     talent = _skill_icon(card.get("talent_icon", ""), (18, 18))
@@ -314,9 +316,9 @@ def _render_hero_section(
         draw.text((32, top + 134 + line_index * 18), line, font=_font(12), fill=(203, 213, 225))
 
     core_cards = card.get("core_cards") or []
-    draw.text((32, top + 194), "核心卡", font=_font(10.5, True), fill=GOLD_DIM)
-    draw.text((96, top + 194), "优先围绕主系抓取", font=_font(9.5), fill=DIM)
     if core_cards:
+        draw.text((32, top + 194), "核心卡", font=_font(10.5, True), fill=GOLD_DIM)
+        draw.text((96, top + 194), "优先围绕主系抓取", font=_font(9.5), fill=DIM)
         x = 32
         for item in core_cards[:3]:
             x += _card_chip(draw, x, top + 212, item) + 6
@@ -324,7 +326,10 @@ def _render_hero_section(
         for line_index, line in enumerate(effect):
             draw.text((32, top + 242 + line_index * 14), "· " + line, font=_font(10), fill=MUTED)
     else:
-        draw.text((32, top + 212), "暂无卡牌数据", font=_font(10), fill=DIM)
+        draw.text((32, top + 194), "注意事项", font=_font(10.5, True), fill=GOLD_DIM)
+        risks = "  ".join(card.get("risks") or [])
+        for line_index, line in enumerate(_wrap(draw, risks, _font(11), WIDTH - 64, 3)):
+            draw.text((32, top + 212 + line_index * 16), line, font=_font(11), fill=MUTED)
 
     build_steps = (card.get("build") or {}).get("steps") or []
     opening = [

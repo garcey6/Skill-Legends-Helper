@@ -80,7 +80,11 @@ def test_manual_learning_cannot_expand_ocr_names(profile):
         assets = load(use_ocr=False)
         assert "训练样本" in assets["advisor"].hero_by_name
         assert "训练样本" not in assets["cache"].names
-        assert len(assets["cache"].names) == 60
+        assert len(assets["cache"].names) == 62
+        assert {"野狼猎手", "部落战魂"} <= set(assets["cache"].names)
+        matcher = assets["cache"].for_width(1800).glyph_matcher
+        assert set(matcher.missing_glyphs) == set("野狼魂")
+        assert matcher.coverage == 155 / 158
 
 
 def test_standalone_server_writes_actual_url(profile):

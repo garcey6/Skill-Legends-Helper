@@ -1,8 +1,8 @@
 {
-  "as_of": "2026-12-15",
+  "as_of": "2026-12-16",
   "repository": "https://github.com/garcey6/Skill-Legends-Helper",
   "commit": "2922416928acb75c3059f9aae677d81ea63bfd6b",
-  "hero_count": 60,
+  "hero_count": 62,
   "unique_cards": 156,
   "school_count": 13,
   "rarities": {
@@ -26,16 +26,17 @@
     247
   ],
   "grade_multipliers": "not_provided_not_inferred",
-  "guide_count": 60,
+  "guide_count": 62,
   "source_hashes": {
-    "heroes.json": "f906be7baaf089ffeca1ebcb76af328e33043fe833e88ae6fb8cef59d1832bc2",
+    "heroes.json": "bfac6015173823c29b51d909a5bc692fafe0176b3edcdf5716476b5290ff66cf",
     "cards.json": "2aa4590f482f5168efbe2a6841b14cd4f638ce55d1bb1deb0101da6e405e1266",
     "schools.json": "5026564d2c226332c3962831d239619fe92762b1a9db6e2e5cd22b929385ea1c",
     "rules.json": "46f8088c923393003644f1b7c3392ebf8bb2ffb3bb7818bf1f1d756e93833572",
     "游戏规则.txt": "8528a0357e5dae271a371066ce0cd681fb0c63fc6f94783a42d8ee07cadfaddc",
     "卡牌库.xlsx": "83d1b37af7883d50cb6eca7860e7f036de512762656e705d0aa3ad533d971ee9",
     "选技英雄数据.xlsx": "64d51e2751aa8efbba175633fef2b034b901f877df5f84afca3c163d27410984",
-    "curated_plans.json": "89ddaba1421ce33b917c4611439f5f52492c945573c0cdd5645cda4f37fb778c",
+    "hero_updates.json": "e0d4389c441e88752af89a77cd9f8867aea46b31b129a907107a8a5b47e06c4c",
+    "curated_plans.json": "26c72bc3b49c8f384d7493deae99d3d68dde918f6ca74e67c2438718f3cc52b1",
     "wiki_index.json": "753f9923ffb19920f5456cac44325d1ee5221b59bf4dd77b98e328d312e943b3",
     "sources.json": "de13a59aa8d48aab8c2f7f45c34161dc72dc87ef4bf7567ae02b2b0ec2c93233"
   },

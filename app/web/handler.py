@@ -109,6 +109,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._hero(parsed.query)
             if path == "/api/cards":
                 return self._json({"ok": True, **runtime.advisor.cards})
+            if path == "/api/treasures":
+                return self._json({"ok": True, **load_json(DATA_DIR / "treasures.json", {})})
             if path == "/api/rules":
                 return self._json({"ok": True, "rules": load_json(DATA_DIR / "rules.json", {})})
             if path == "/api/guides":

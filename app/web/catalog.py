@@ -53,7 +53,7 @@ def catalog(adv: Advisor) -> dict:
             "aliases": h.get("aliases", []),
             "tier": h.get("tier", "?"),
             "role": h.get("role", ""),
-            "power": h.get("power", 0),
+            "power": h.get("power"),
             "portrait": "/" + h["portrait"] if h.get("portrait") else "",
             "art": "/" + h["art"] if h.get("art") else "",
             "has_guide": h["name"] in adv.guides,
@@ -108,6 +108,6 @@ def heroes(adv: Advisor) -> dict:
             "art": sum(1 for h in adv.heroes if h.get("art") and (BASE_DIR / h["art"]).is_file()),
             "talent_icons": sum(1 for h in adv.heroes if h.get("talent_icon") and (BASE_DIR / h["talent_icon"]).is_file()),
             "ultimate_icons": sum(1 for h in adv.heroes if h.get("ultimate_icon") and (BASE_DIR / h["ultimate_icon"]).is_file()),
-            "tier_note": "强度为初始整理/面板估算，不是官方胜率；可在 data/heroes.json 校正。",
+            "tier_note": "强度来自社区参考或面板估算，野狼猎手和部落战魂无推荐流派。",
         },
     }

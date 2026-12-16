@@ -146,7 +146,7 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 | --- | --- | --- |
 | `data/recognize/` | `layout.json`、色度模板、符文模板、字模 | `tools/build_school_*.py`、`build_glyph_templates.py` |
 | `data/templates/` | 旧头像/流派图标模板 | `tools/build_templates.py` |
-| `data/art/` | 60 立绘 + 120 天赋/大招图标 | `tools/import_art_assets.py` |
+| `data/art/` | 62 立绘 + 124 天赋/大招图标 | `tools/import_art_assets.py` |
 | `static/` | 控制台 HTML/JS/CSS | 手工维护，随包只读 |
 | `data/*.json`（英雄/卡牌/规则/来源） | 知识库主数据 | `tools/import_game_data.py` |
 
@@ -180,6 +180,12 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 - 预设优先级高于系统推荐，但两者都可查看。
 
 详细语义（overlay 还是单文件、卡牌清单来源、空值/数组规则）见 [ADR](ADR.md) 的待决项。
+
+### 英雄公告与缺失资料
+
+`tools/import_game_data.py` 将 `data/source/hero_updates.json` 的变更叠加到工作簿上，并追加公告新英雄。源表已有英雄保留 ID 和展示素材。新增英雄的 `stats` 来自用户提供的详情面板，导入时复用 `panel_power` 与 `tier_for` 计算强度和评级。未提供难度则 `difficulty` 留空。仅在缺少面板时才采用默认基础分、暂不定级。用户标注与随包数据仍分离。
+
+OCR 名单直接读取合并后的 `heroes.json`。字模覆盖率按名单所需汉字与模板实际拥有的汉字计算，诊断中的 `missing_glyphs` 指整份闭集的缺字，不代表当前画面存在这些字。
 
 ### 攻略生成与推荐
 
@@ -225,3 +231,7 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 - `screenshot_2560_80` 在 80 亮度下流派分段曾失败（`run_count 13`）；M3 按 `base_run_w` 缩放最小 run 宽后降到 8，但流派状态仍为 `partial`，且 7 组流派标签未人工核对，不能当作流派回归通过证据。
 - 预设功能未实现；当前只有系统推荐。
 - 启动画面/代码签名未实现；Windows SmartScreen 可能提示未知发布者。
+
+## 宝物数据契约
+
+`tools/build_treasures.py` 按名称与阶段合并 `data/source/treasures.csv`，生成只读 `data/treasures.json`。`GET /api/treasures` 提供 `choices`、`stages` 与 `treasures`。每件宝物的 `available_stages` 列出全部可选阶段，取值为字符串 `1`、`2`、`3` 的子集，必须与 `effects` 的键一致。首阶段 `round` 为 `null`，选取时机见 `timing`。`/library#treasures` 使用这份数据。原图、校验清单和独立 SQLite 副本不进发行包。

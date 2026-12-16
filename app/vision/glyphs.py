@@ -1,7 +1,7 @@
 """Closed-set hero-name matching from nameplate glyphs.
 
 No general OCR: each segmented glyph is compared with a 16x16 template library
-of the 155 characters used by the 60 hero names.  A nameplate is split into
+of known characters.  A nameplate is split into
 2..5 character groups, and a hero name is accepted only when every character is
 in that glyph's top-k candidates and exactly one name wins.
 """
@@ -80,8 +80,9 @@ class GlyphMatcher:
         self.by_len: Dict[int, List[str]] = {}
         for name in self.names:
             self.by_len.setdefault(len(name), []).append(name)
-        self.coverage = float(data.get("coverage", 0.0))
-        self.missing_glyphs: List[str] = []
+        required = set("".join(self.names))
+        self.missing_glyphs = sorted(required.difference(self._by_char))
+        self.coverage = len(required.intersection(self._by_char)) / len(required) if required else 0.0
 
     def _top_chars(self, feature: np.ndarray) -> List[str]:
         if self.vectors.size == 0:
@@ -261,7 +262,6 @@ class GlyphMatcher:
         trim_trailing: bool = True,
     ) -> Dict[str, Any]:
         candidates = []
-        missing: List[str] = []
         for index, group in enumerate(groups[:5]):
             result = self.match_nameplate(arr, group)
             name = result.get("name")
@@ -282,5 +282,5 @@ class GlyphMatcher:
         return {
             "candidates": candidates,
             "glyph_coverage": self.coverage,
-            "missing_glyphs": missing,
+            "missing_glyphs": self.missing_glyphs,
         }

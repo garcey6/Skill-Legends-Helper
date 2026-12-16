@@ -2,6 +2,9 @@ import base64
 import http.client
 import json
 import threading
+import tempfile
+from unittest.mock import patch
+from urllib.parse import urlencode
 import unittest
 import urllib.error
 import urllib.request
@@ -16,6 +19,11 @@ SAMPLE = ROOT / "samples" / "draft_001.png"
 class ApiTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        profile = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(profile.cleanup)
+        env = patch.dict("os.environ", {"APPDATA": profile.name})
+        env.start()
+        cls.addClassCleanup(env.stop)
         cls.httpd, port = create_server(port=0)
         cls.port = port
         cls.base = "http://127.0.0.1:%d" % port
@@ -45,6 +53,8 @@ class ApiTest(unittest.TestCase):
         status, data = self._request("GET", "/api/status")
         self.assertEqual(status, 200)
         self.assertTrue(data["ok"])
+        from app import __version__
+        self.assertEqual(data["version"], __version__)
         self.assertEqual(data["schools"], 13)
         self.assertGreaterEqual(data["guides"], 8)
 
@@ -80,6 +90,15 @@ class ApiTest(unittest.TestCase):
         self.assertIn("选技大乱斗", body)
         self.assertIn("/static/app.js", body)
         self.assertIn("/library", body)
+
+    def test_console_and_library_load_shared_module(self):
+        for page, script in (("/", "app"), ("/library", "library")):
+            with urllib.request.urlopen(self.base + page, timeout=10) as resp:
+                self.assertIn(f'type="module" src="/static/{script}.js"', resp.read().decode())
+            with urllib.request.urlopen(self.base + f"/static/{script}.js", timeout=10) as resp:
+                self.assertIn('from "./shared.js"', resp.read().decode())
+        with urllib.request.urlopen(self.base + "/static/shared.js", timeout=10) as resp:
+            self.assertIn("javascript", resp.headers.get_content_type())
 
     def test_library_page_and_data(self):
         with urllib.request.urlopen(self.base + "/library", timeout=10) as resp:
@@ -121,23 +140,47 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(data["meta"]["art"], 60)
 
     def test_overlay_trigger_requires_agent(self):
-        import app.server as server
-
-        previous = server.OVERLAY_TRIGGER
-        try:
-            server.OVERLAY_TRIGGER = None
-            status, data = self._request("POST", "/api/overlay/capture", {})
-            self.assertEqual(status, 400)
-            self.assertIn("浮窗", data["error"])
-
-            calls = []
-            server.OVERLAY_TRIGGER = lambda: calls.append(1)
+        status, data = self._request("POST", "/api/overlay/capture", {})
+        self.assertEqual(status, 400)
+        self.assertIn("浮窗", data["error"])
+        calls = []
+        with patch.object(self.httpd, "overlay_trigger", lambda: calls.append(1)):
             status, data = self._request("POST", "/api/overlay/capture", {})
             self.assertEqual(status, 200)
             self.assertTrue(data["ok"])
             self.assertEqual(calls, [1])
-        finally:
-            server.OVERLAY_TRIGGER = previous
+
+    def test_invalid_drafts_cannot_fill_in_missing_schools(self):
+        for endpoint in ("/api/recommend", "/api/comment"):
+            status, error = self._request("POST", endpoint, {"heroes": ["魔镜"], "enabled": ["basic"] * 8})
+            self.assertEqual(status, 400)
+            self.assertIn("流派", error["error"])
+
+    def test_guide_read_is_confined_to_registered_heroes(self):
+        status, data = self._request("GET", "/api/guide?hero=../../README")
+        self.assertEqual(status, 200)
+        self.assertFalse(data["exists"])
+
+    def test_saved_guide_reaches_desktop_runtime_and_editor(self):
+        from app.runtime import Runtime
+        runtime = Runtime()
+        server, port = create_server(port=0, runtime=runtime)
+        self.addCleanup(server.server_close)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        self.addCleanup(worker.join, 3)
+        self.addCleanup(server.shutdown)
+        guide = "## 一句话结论\n优先确认精灵存活。\n\n## 开局抓牌顺序\n- 先补能量。"
+        with patch.object(self, "base", f"http://127.0.0.1:{port}"):
+            status, _ = self._request("POST", "/api/guide", {"hero": "神秘法师", "content": guide})
+            self.assertEqual(status, 200)
+            status, result = self._request("GET", "/api/guide?" + urlencode({"hero": "神秘法师"}))
+            self.assertIn(guide, result["content"])
+            status, rows = self._request("GET", "/api/guides")
+            self.assertEqual(len(rows["heroes"]), 60)
+            card = runtime.advisor.recommend(["神秘法师"], ["ultimate"], [])["recommendations"][0]
+            self.assertIn("先补能量。", card["build"]["steps"])
+            self.assertIn("优先确认精灵存活。", card["reasons"])
 
     def test_keep_alive_body_drain(self):
         """A POST with an ignored body must not poison the next request."""

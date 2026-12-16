@@ -12,22 +12,14 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import date
-from pathlib import Path
+from io import BytesIO
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image
 
-from ..config import (
-    HEROES_PATH,
-    HERO_TEMPLATE_DIR,
-    SCHOOL_TEMPLATE_DIR,
-    SCHOOLS_PATH,
-    TEMPLATE_DIR,
-    load_json,
-    save_json,
-)
+from ..config import SCHOOL_TEMPLATE_DIR, SCHOOLS_PATH, load_json
+from ..roster import load_heroes, portrait_path, save_portrait
 from . import imageops as iops
 from .imageops import Box
 
@@ -69,8 +61,7 @@ class Recognizer:
         data = load_json(SCHOOLS_PATH, {}) or {}
         self.schools = data.get("schools", [])
         self.school_by_id = {s["id"]: s for s in self.schools}
-        heroes = load_json(HEROES_PATH, {}) or {}
-        self.heroes = heroes.get("heroes", [])
+        self.heroes = load_heroes()
         self.label_templates = {}
         self.icon_templates = {}
         for school in self.schools:
@@ -93,10 +84,7 @@ class Recognizer:
             portrait = hero.get("portrait")
             if not portrait:
                 continue
-            path = Path(portrait)
-            if not path.is_absolute():
-                # portraits are stored relative to the app root
-                path = HEROES_PATH.parent.parent / portrait
+            path = portrait_path(portrait)
             if not path.exists():
                 continue
             try:
@@ -508,35 +496,13 @@ class Recognizer:
         name = (name or "").strip()
         if not name:
             raise ValueError("英雄名称不能为空")
-        hero = self.find_hero(name)
-        if hero is None:
-            hero = {
-                "id": "user_%s" % str(abs(hash(name)) % 10_000_000),
-                "name": name,
-                "aliases": [],
-                "role": "待补充",
-                "difficulty": 2,
-                "tier": "B",
-                "power": 70,
-                "schools": {},
-                "weak_to": [],
-                "summary": "用户标注的英雄，尚未录入攻略。",
-                "portrait": "",
-                "source": "用户标注",
-            }
-            self.heroes.append(hero)
-        raw = iops.decode_data_url(portrait_data_url)
-        img = iops.open_image(raw)
-        HERO_TEMPLATE_DIR.mkdir(parents=True, exist_ok=True)
-        path = HERO_TEMPLATE_DIR / (hero["id"] + ".png")
-        img.save(path, format="PNG")
-        hero["portrait"] = "data/templates/heroes/%s.png" % hero["id"]
-        hero["updated"] = date.today().isoformat()
-        data = load_json(HEROES_PATH, {"heroes": self.heroes}) or {"heroes": self.heroes}
-        data["heroes"] = self.heroes
-        save_json(HEROES_PATH, data)
+        hero = next((h for h in self.heroes if name == h["name"] or name in h.get("aliases", [])), None)
+        img = iops.open_image(iops.decode_data_url(portrait_data_url))
+        buf = BytesIO()
+        img.save(buf, format="PNG")
+        saved = save_portrait(name, hero, buf.getvalue())
         self.reload()
-        return hero
+        return saved
 
     def find_hero(self, value: str) -> Optional[Dict[str, Any]]:
         value = (value or "").strip()

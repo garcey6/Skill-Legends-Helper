@@ -7,7 +7,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..config import GUIDE_DIR, HEROES_PATH, load_json
+from ..config import GUIDE_DIR, user_dir, write_atomic
 
 FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n?", re.S)
 
@@ -90,43 +90,39 @@ def parse_guide(text: str, path: Path) -> Optional[Guide]:
     )
 
 
-def load_guides() -> Dict[str, Guide]:
-    guides: Dict[str, Guide] = {}
-    if not GUIDE_DIR.exists():
-        return guides
-    for path in sorted(GUIDE_DIR.glob("*.md")):
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        guide = parse_guide(text, path)
-        if guide:
-            guides[guide.hero] = guide
+def load_guides(*, bundled_only: bool = False) -> Dict[str, Guide]:
+    guides = {}
+    folders = [GUIDE_DIR] if bundled_only else [GUIDE_DIR, user_dir() / "guides"]
+    for folder in folders:
+        for path in sorted(folder.glob("*.md")):
+            try:
+                guide = parse_guide(path.read_text(encoding="utf-8"), path)
+            except (OSError, UnicodeError):
+                continue
+            if guide and guide.hero == path.stem:
+                guides[guide.hero] = guide
     return guides
 
 
 def save_guide(hero: str, content: str) -> Guide:
     hero = (hero or "").strip()
-    if not hero or any(ch in hero for ch in "\\/:*?\"<>|"):
+    if not hero or Path(hero + ".md").is_reserved() or any(ord(c) < 32 for c in hero) or any(ch in hero for ch in "\\/:*?\"<>|"):
         raise ValueError("英雄名称不合法")
-    GUIDE_DIR.mkdir(parents=True, exist_ok=True)
     if not content.lstrip().startswith("---"):
         content = (
             "---\nhero: %s\ntitle: %s\npatch: \"2026.10\"\nsource: 手动录入\n"
             "updated: %s\n---\n\n%s" % (hero, hero, date.today().isoformat(), content)
         )
-    path = GUIDE_DIR / (hero + ".md")
-    path.write_text(content.rstrip() + "\n", encoding="utf-8")
-    guide = parse_guide(path.read_text(encoding="utf-8"), path)
-    if guide is None:
-        raise ValueError("攻略必须包含 hero 字段（frontmatter）")
+    path = user_dir() / "guides" / (hero + ".md")
+    text = content.rstrip() + "\n"
+    guide = parse_guide(text, path)
+    if not guide or guide.hero != hero:
+        raise ValueError("攻略的 hero 字段必须与所选英雄一致")
+    write_atomic(path, text.encode("utf-8"))
     return guide
 
 
-def coverage() -> List[Dict[str, Any]]:
-    data = load_json(HEROES_PATH, {}) or {}
-    heroes = data.get("heroes", [])
-    guides = load_guides()
+def coverage(heroes, guides) -> List[Dict[str, Any]]:
     rows = []
     for hero in heroes:
         guide = guides.get(hero["name"])

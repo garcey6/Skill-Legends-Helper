@@ -29,14 +29,18 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-build.txt
+            requirements-dev.txt
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt -r requirements-build.txt
+          python -m pip install -r requirements-dev.txt -r requirements-build.txt
 
       - name: Run tests
-        run: python -m unittest discover -s tests -t . -v
+        run: python -m pytest -q
+
+      - name: Verify bundled guides
+        run: python tools/verify_guides.py
 
       - name: Build release
         run: python -X utf8 tools/build_release.py

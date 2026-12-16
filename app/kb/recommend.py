@@ -8,7 +8,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from ..config import HEROES_PATH, SCHOOLS_PATH, load_json
+from ..config import SCHOOLS_PATH, load_json, state_file
+from ..roster import load_heroes
 from .cards import load_cards, pick_core_cards
 from .guides import load_guides
 from .index import GuideIndex
@@ -38,13 +39,14 @@ class Advisor:
         school_data = load_json(SCHOOLS_PATH, {}) or {}
         self.schools = school_data.get("schools", [])
         self.school_by_id = {s["id"]: s for s in self.schools}
-        hero_data = load_json(HEROES_PATH, {}) or {}
-        self.heroes = hero_data.get("heroes", [])
+        self.heroes = load_heroes()
         self.hero_by_name = {h["name"]: h for h in self.heroes}
-        self.guides = load_guides()
-        self.index = GuideIndex(self.guides)
+        guides = load_guides()
+        if guides != self.guides:
+            self.index = GuideIndex(guides)
+            self.guides = guides
         self.cards = load_cards()
-        self.stats = (load_json(HEROES_PATH.parent / "meta_stats.json", {}) or {}).get("heroes", {})
+        self.stats = (load_json(state_file("meta_stats.json"), {}) or {}).get("heroes", {})
 
     # ------------------------------------------------------------------ utils
     def resolve_hero(self, name: str) -> Tuple[Optional[Dict[str, Any]], str]:
@@ -203,7 +205,7 @@ class Advisor:
             "syn_raw": round(syn_raw, 2),
         }
 
-    def _reasons(self, hero: Dict[str, Any], scored: Dict[str, Any], enabled: List[str], banned: List[str]) -> List[str]:
+    def _reasons(self, hero: Dict[str, Any], scored: Dict[str, Any], enabled: List[str], banned: List[str], full_route: bool) -> List[str]:
         reasons: List[str] = []
         enabled_aff = scored["enabled_affinity"]
         banned_aff = scored["banned_affinity"]
@@ -213,8 +215,6 @@ class Advisor:
                 "本局 %s 开放，与英雄机制契合（%s）。"
                 % ("、".join(s["name"] for s, _ in top), "、".join(_pct(w) for _, w in top))
             )
-        if len(enabled_aff) >= 2:
-            reasons.append("可以走「%s + %s」的双修路线，成型后比单系更稳。" % (enabled_aff[0][0]["name"], enabled_aff[1][0]["name"]))
         if banned_aff and banned_aff[0][1] >= 0.6:
             worst = banned_aff[0]
             reasons.append("核心流派 %s 被禁用（契合度 %s），强度会打折扣。" % (worst[0]["name"], _pct(worst[1])))
@@ -225,11 +225,13 @@ class Advisor:
         if weak_enabled:
             reasons.append("注意 %s 开放，对局中需要预留反制手段。" % "、".join(s["name"] for s in weak_enabled))
         guide = self._guide(hero["name"])
-        if guide:
+        if guide and not full_route:
+            reasons.insert(0, "攻略双系未全部开放，本局不要照搬双系抓牌顺序。")
+        elif guide:
             conclusion = self._section_text(hero["name"], "一句话结论")
             if conclusion:
                 first = re.sub(r"\s+", " ", self._plain(conclusion)).strip()
-                reasons.append(self._trim(first, 110))
+                reasons.insert(0, self._trim(first, 110))
             else:
                 reasons.append("攻略库中已有该英雄的完整攻略，可直接参考开局路线。")
         else:
@@ -265,8 +267,11 @@ class Advisor:
                 unique.append(risk)
         return unique[:4]
 
-    def _build(self, hero: Dict[str, Any], scored: Dict[str, Any], enabled: List[str]) -> Dict[str, Any]:
-        names = [s["name"] for s, w in scored["enabled_affinity"] if w >= 0.5][:3]
+    def _build(self, hero: Dict[str, Any], names: List[str], full_route: bool) -> Dict[str, Any]:
+        if not full_route:
+            options = self._first_bullets(self._section_text(hero["name"], "禁用流派与转型"))
+            steps = [line for line in options if names and line.startswith(names[0] + "过渡")]
+            return {"schools": names, "steps": steps or ["没有匹配本局的开局攻略，按已开放流派重新选牌。"]}
         plan = []
         if names:
             plan.append("主路线：%s" % names[0])
@@ -309,19 +314,13 @@ class Advisor:
             return "medium"
         return "low"
 
-    def recommend(self, hero_names: List[str], enabled: List[str], banned: List[str]) -> Dict[str, Any]:
-        enabled = [s for s in dict.fromkeys(enabled) if s in self.school_by_id]
-        banned = [s for s in dict.fromkeys(banned) if s in self.school_by_id and s not in enabled]
-        if len(enabled) + len(banned) != 13:
-            # keep it robust: fill missing ids so the environment block still renders
-            missing = [s["id"] for s in self.schools if s["id"] not in enabled and s["id"] not in banned]
-            if len(enabled) < 8:
-                enabled += missing[: 8 - len(enabled)]
-            banned = [s["id"] for s in self.schools if s["id"] not in enabled]
-
+    def rank_candidates(
+        self, hero_names: List[str], enabled: List[str], banned: List[str],
+    ) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
+        """Rank without retrieving guides or formatting cards for the UI."""
         candidates = []
         for raw_name in hero_names:
-            hero, matched_name = self.resolve_hero(raw_name)
+            hero, _ = self.resolve_hero(raw_name)
             if hero is None:
                 hero = {
                     "name": (raw_name or "未知英雄").strip() or "未知英雄",
@@ -335,28 +334,37 @@ class Advisor:
                     "summary": "该英雄尚未收录，只能给出保守估计。",
                     "portrait": "",
                 }
-                matched_name = hero["name"]
-            scored = self.score_hero(hero, enabled, banned)
-            guide = self._guide(hero["name"])
-            candidates.append(
-                {
-                    "hero": hero,
-                    "scored": scored,
-                    "has_guide": guide is not None,
-                    "guide_title": guide.title if guide else "",
-                }
-            )
+            candidates.append((hero, self.score_hero(hero, enabled, banned)))
+        return sorted(candidates, key=lambda pair: pair[1]["score"], reverse=True)
 
-        candidates.sort(key=lambda c: c["scored"]["score"], reverse=True)
-        top_score = candidates[0]["scored"]["score"] if candidates else 0.0
-        second_score = candidates[1]["scored"]["score"] if len(candidates) > 1 else 0.0
+    def recommend(self, hero_names: List[str], enabled: List[str], banned: List[str]) -> Dict[str, Any]:
+        enabled = [s for s in dict.fromkeys(enabled) if s in self.school_by_id]
+        banned = [s for s in dict.fromkeys(banned) if s in self.school_by_id and s not in enabled]
+        confirmed = {self._school(s)["name"] for s in enabled}
+        if len(enabled) + len(banned) != 13:
+            # keep it robust: fill missing ids so the environment block still renders
+            missing = [s["id"] for s in self.schools if s["id"] not in enabled and s["id"] not in banned]
+            if len(enabled) < 8:
+                enabled += missing[: 8 - len(enabled)]
+            banned = [s["id"] for s in self.schools if s["id"] not in enabled]
+
+        candidates = self.rank_candidates(hero_names, enabled, banned)
+        top_score = candidates[0][1]["score"] if candidates else 0.0
+        second_score = candidates[1][1]["score"] if len(candidates) > 1 else 0.0
         margin = top_score - second_score
 
         cards = []
-        for rank, cand in enumerate(candidates, 1):
-            hero = cand["hero"]
-            scored = cand["scored"]
+        for rank, (hero, scored) in enumerate(candidates, 1):
             card_margin = top_score - scored["score"]
+            guide = self._guide(hero["name"])
+            route = guide.meta.get("schools") if guide else None
+            if isinstance(route, list) and len(route) == 2:
+                names = [name for name in route if name in confirmed]
+                full_route = len(names) == len(route)
+            else:
+                # Legacy and manually written guides may omit school metadata.
+                names = [s["name"] for s, w in scored["enabled_affinity"] if w >= 0.5][:3]
+                full_route = True
             cards.append(
                 {
                     "rank": rank,
@@ -372,18 +380,18 @@ class Advisor:
                     "summary": hero.get("summary", ""),
                     "score": scored["score"],
                     "breakdown": scored["breakdown"],
-                    "confidence": self._confidence(scored, margin, cand["has_guide"]) if rank == 1 else "backup",
-                    "has_guide": cand["has_guide"],
-                    "guide_title": cand["guide_title"],
+                    "confidence": self._confidence(scored, margin, guide is not None) if rank == 1 else "backup",
+                    "has_guide": guide is not None,
+                    "guide_title": guide.title if guide else "",
                     "stats": hero.get("stats", {}),
                     "talent": hero.get("talent", ""),
                     "ultimate": hero.get("ultimate", ""),
                     "tier_source": hero.get("tier_source", ""),
                     "core_cards": self.core_cards(hero, enabled=enabled),
-                    "reasons": self._reasons(hero, scored, enabled, banned),
+                    "reasons": self._reasons(hero, scored, enabled, banned, full_route),
                     "risks": self._risks(hero, scored, enabled, banned),
-                    "build": self._build(hero, scored, enabled),
-                    "evidence": self._evidence(hero["name"], enabled, banned),
+                    "build": self._build(hero, names, full_route),
+                    "evidence": self._evidence(hero["name"], enabled, banned) if full_route else [],
                 }
             )
 

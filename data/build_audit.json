@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-11-09",
+  "as_of": "2026-12-15",
   "repository": "https://github.com/garcey6/Skill-Legends-Helper",
   "commit": "2922416928acb75c3059f9aae677d81ea63bfd6b",
   "hero_count": 60,
@@ -34,7 +34,10 @@
     "rules.json": "46f8088c923393003644f1b7c3392ebf8bb2ffb3bb7818bf1f1d756e93833572",
     "游戏规则.txt": "8528a0357e5dae271a371066ce0cd681fb0c63fc6f94783a42d8ee07cadfaddc",
     "卡牌库.xlsx": "83d1b37af7883d50cb6eca7860e7f036de512762656e705d0aa3ad533d971ee9",
-    "选技英雄数据.xlsx": "64d51e2751aa8efbba175633fef2b034b901f877df5f84afca3c163d27410984"
+    "选技英雄数据.xlsx": "64d51e2751aa8efbba175633fef2b034b901f877df5f84afca3c163d27410984",
+    "curated_plans.json": "89ddaba1421ce33b917c4611439f5f52492c945573c0cdd5645cda4f37fb778c",
+    "wiki_index.json": "753f9923ffb19920f5456cac44325d1ee5221b59bf4dd77b98e328d312e943b3",
+    "sources.json": "de13a59aa8d48aab8c2f7f45c34161dc72dc87ef4bf7567ae02b2b0ec2c93233"
   },
   "gameplay_testing": "not_run",
   "score_model_changed": false

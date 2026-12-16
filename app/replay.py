@@ -12,14 +12,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
-from app.kb.recommend import Advisor
+from app.recognition import build_result, load_assets
 from app.live.sources import StaticFrameSource
 from app.vision.annotation import Annotation, parse_annotation
-from app.vision.assets import AssetCache
-from app.vision.pipeline import build_result, recognize_rois
+from app.vision.pipeline import recognize_rois
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_LAYOUT = ROOT / "data" / "recognize" / "layout.json"
 FIXTURES_ROOT = ROOT / "tests" / "fixtures"
 FIXTURE_MINIMUM = 10
 FIXTURE_TARGET = 10
@@ -32,25 +30,6 @@ class ReplayCase:
     expected: Dict[str, Any]
     expected_path: Path
     annotation: Optional[Annotation] = None
-
-
-def load_assets(
-    *,
-    layout_path: Path = DEFAULT_LAYOUT,
-    base_dir: Optional[Path] = None,
-    use_ocr: bool = True,
-) -> Dict[str, Any]:
-    layout = json.loads(Path(layout_path).read_text(encoding="utf-8"))
-    advisor = Advisor()
-    names = [hero["name"] for hero in advisor.heroes]
-    data_dir = Path(base_dir) if base_dir is not None else Path(layout_path).parent
-    cache = AssetCache(layout, data_dir, names, use_ocr=use_ocr)
-    return {
-        "layout": layout,
-        "advisor": advisor,
-        "cache": cache,
-        "school_by_name": {school["name"]: school["id"] for school in advisor.schools},
-    }
 
 
 def discover_cases(fixtures_root: Path = FIXTURES_ROOT) -> List[ReplayCase]:

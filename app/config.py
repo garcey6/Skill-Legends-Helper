@@ -16,8 +16,6 @@ SCHOOL_TEMPLATE_DIR = TEMPLATE_DIR / "schools"
 ART_DIR = DATA_DIR / "art"
 STATIC_DIR = BASE_DIR / "static"
 SAMPLES_DIR = BASE_DIR / "samples"
-UPLOAD_DIR = DATA_DIR / "uploads"
-SETTINGS_PATH = DATA_DIR / "settings.json"
 SCHOOLS_PATH = DATA_DIR / "schools.json"
 HEROES_PATH = DATA_DIR / "heroes.json"
 
@@ -40,6 +38,17 @@ def guide_editor_url(base_url: str) -> str:
     return str(base_url).rstrip("/") + "/?open=guides"
 
 
+def user_dir() -> Path:
+    base = os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming"
+    return Path(base) / "SkillLegendsHelper"
+
+
+def state_file(name: str) -> Path:
+    """Read legacy settings in place until the first user save."""
+    path = user_dir() / name
+    return path if path.exists() else DATA_DIR / name
+
+
 def load_json(path: Path, default: Any = None) -> Any:
     try:
         with path.open("r", encoding="utf-8") as fh:
@@ -51,12 +60,15 @@ def load_json(path: Path, default: Any = None) -> Any:
 
 
 def save_json(path: Path, data: Any) -> None:
+    write_atomic(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf8"))
+
+
+def write_atomic(path: Path, data: bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            json.dump(data, fh, ensure_ascii=False, indent=2)
-            fh.write("\n")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
@@ -67,7 +79,7 @@ def save_json(path: Path, data: Any) -> None:
 
 
 def get_settings() -> Dict[str, Any]:
-    data = load_json(SETTINGS_PATH, {})
+    data = load_json(state_file("settings.json"), {})
     if not isinstance(data, dict):
         data = {}
     merged = json.loads(json.dumps(DEFAULT_SETTINGS, ensure_ascii=False))
@@ -85,5 +97,5 @@ def save_settings(data: Dict[str, Any]) -> Dict[str, Any]:
         current["llm"].update(data["llm"])
     if isinstance(data.get("recognizer"), dict):
         current["recognizer"].update(data["recognizer"])
-    save_json(SETTINGS_PATH, current)
+    save_json(user_dir() / "settings.json", current)
     return current

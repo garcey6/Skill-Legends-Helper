@@ -28,36 +28,35 @@
 ## 2. 模块依赖
 
 ```text
-agent.py
-├─ app.overlay.capture        Win32 截图、窗口查找、DPI、悬浮窗样式
-├─ app.overlay.hotkey         全局热键
-├─ app.overlay.hud            Pillow 卡片渲染 + Tk 窗口 + 滚动视口
-├─ app.overlay.debug          调试浮层 / 标注 PNG（按需构建，关闭时不做采集/绘制）
-├─ app.live.win32src          ROI-only GDI 抓帧
-├─ app.live.sources           M1 兼容别名：CaptureSource / StaticFrameSource（无业务逻辑）
-├─ app.live.sampler           采集线程 + 识别线程 + 去重
-├─ app.replay                 M1 单图回放、fixtures 发现、草稿期望生成
-├─ app.vision.annotation      归一化标注 schema / 缩放 / 原子写回（M3）
-├─ app.vision.assets          TemplateGroup / AssetBundle / AssetCache
-├─ app.vision.pipeline        ROI -> 识别 Result
-├─ app.vision.debugframe      调试帧（ROI/OCR/模板/耗时/失败原因）
-├─ app.vision.ocr             RapidOCR 名牌检测/识别/闭集校正
-├─ app.vision.glyphs          字模兜底
-├─ app.vision.schools         色度流派匹配 + 白色符文决胜
-├─ app.vision.runes           白色符文掩码
-└─ app.kb.recommend           Advisor：知识库 -> 推荐
+agent.py → app.desktop.entry → app.desktop.controller
+├─ app.overlay.hotkey / capture     热键与 Win32 截图
+├─ app.overlay.hud / debug          Tk 窗口、滚动视口和调试浮层
+├─ app.overlay.render               独立的 Pillow 卡片绘制
+├─ app.live                         画面来源、稳定性、采样和去重
+└─ app.server                       绑定端口、发布本地地址、接入浮窗回调
 
-run.py / app.server
-├─ app.server                 控制台、图鉴、自检、上传 API
-├─ app.kb.guides              攻略加载
-├─ app.kb.index               检索
-└─ app.kb.cards               卡牌/核心卡
+run.py → app.server → app.web.handler
+├─ app.web.catalog / editor         图鉴、状态和攻略模板
+└─ static/shared.js                 两个页面共用的请求、转义和图片路径处理
+
+app.runtime.Runtime                 同一进程的桌面和网页共用一个实例
+├─ app.kb.recommend                 评分、排名和完整推荐卡
+├─ app.kb.guides / index / cards    用户攻略优先、BM25 索引和卡牌数据
+├─ app.vision.recognizer            手动识别与头像学习
+└─ app.roster / config              英雄名册、只读资源、用户文件与原子写入
+
+app.replay / tools.live_recognize → app.recognition
+├─ app.vision.assets                按实际客户区宽度选择缓存的模板组
+├─ app.vision.pipeline              只输出流派、候选、置信度和诊断
+└─ Advisor.rank_candidates          回放只取排名，跳过攻略检索和推荐卡生成
 
 tools/*                       单向生成资产、回放验收、准确率、发行包
 ```
 
 依赖方向必须保持单向：`agent`/`server` 可以依赖 `app`，`app` 不能反向导入入口脚本；
 `tools` 可以依赖 `app`，运行时不能依赖 `tools`。
+
+桌面创建 `Runtime` 并传给本地服务。单独启动网页时，服务创建自己的实例。保存攻略或学习头像时串行写入并构建新索引，在途请求可继续使用原实例。手动和自动识别都取当前推荐引擎，自动识别的英雄闭集始终来自随包英雄表。
 
 ## 3. 运行线程
 
@@ -160,21 +159,17 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 
 ### 5.2 用户数据（可写）
 
-当前实际写入位置（均在程序目录的 `data/` 下）：
+用户目录是 `%APPDATA%\SkillLegendsHelper`。应用启动时只读取所需文件，首次保存时创建目录。
 
-| 路径 | 内容 | 备注 |
-| --- | --- | --- |
-| `data/settings.json` | 设置、可选 LLM 配置 | `save_json` 已原子写入 |
-| `data/server_url.txt` | 本次控制台地址 | 运行时生成 |
-| `data/overlay_position.json` | 浮窗位置 | 运行时生成 |
-| `data/captures/` | 手动截图 | 运行时生成 |
-| `data/uploads/` | 控制台上传截图 | 运行时生成 |
-| `data/guides/*.md` | 攻略 | 控制台可直接编辑，见下方债务 |
+| 相对路径 | 内容 |
+| --- | --- |
+| `settings.json`、`meta_stats.json` | 可选模型配置和本地胜率输入，后者仅读取 |
+| `server_url.txt`、`overlay_position.json` | 当前启动的控制台地址和浮窗位置 |
+| `captures/last.png`、`debug/`、`debug_overlay.json` | 最近一次手动截图、调试输出和位置 |
+| `guides/<英雄名>.md` | 优先于同名内置攻略，文件名必须与 `hero` 字段一致 |
+| `learned_heroes.json`、`templates/heroes/*.png` | 手动学习的头像与名册增量 |
 
-**已知债务**：`data/guides/` 同时是随包知识库和控制台可编辑目录。安装到
-`Program Files` 时可能没有写权限，升级也可能覆盖用户修改。计划把用户攻略迁移到
-`%APPDATA%\XuanJiHelper\guides\` 的覆盖层，随包 `data/guides` 只读；迁移完成前，发行版
-说明必须提醒用户“免安装目录才可直接编辑攻略”。
+设置、胜率和浮窗位置在用户文件缺失时回读当前安装的 `data/`。网页上传图片在内存中处理。攻略和头像无需写入安装目录。不同安装共享同一 Windows 账户的个人数据，外部更改在重新启动后加载。测试使用隔离目录，攻略校验只读内置版本。
 
 ### 5.3 未来用户预设（计划，未实现）
 
@@ -185,6 +180,13 @@ ROI/OCR/模板层，`A` 全开，`S` 保存标注 PNG，`Esc` 关闭；窗口位
 - 预设优先级高于系统推荐，但两者都可查看。
 
 详细语义（overlay 还是单文件、卡牌清单来源、空值/数组规则）见 [ADR](ADR.md) 的待决项。
+
+### 攻略生成与推荐
+
+- 维护期用 `tools/index_wiki.py` 从已下载的公开 HTML 生成 `data/wiki_index.json`。仅以技能名和流派标签对齐，外部锚点与卡牌 ID 分开。全文留在本机。
+- `tools/build_guides.py` 读取逐英雄方案中的 `opening`、`tactic` 和 `mechanic`，生成带来源的 Markdown 与速查表。运行时只加载本地攻略。图鉴、网页推荐、浮窗各自读取完整正文或节选。
+- `Advisor.recommend` 用输入中已确认的开放流派匹配攻略头部的两个中文流派名。单系读取“禁用流派与转型”前两项中的对应过渡建议。双系不全时不附原双系检索片段。
+- `GuideIndex` 在加载时按词保存各片段的 BM25 得分贡献。查询只累加去重后的词项，同分沿用片段顺序。每次 `Advisor.reload` 仍读取文件，解析结果变化才重建索引。
 
 ## 6. 模板分组
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>选技大乱斗 · 开局助手</title>
-  <link rel="stylesheet" href="/static/styles.css?v=0.2.2">
+  <link rel="stylesheet" href="/static/styles.css">
   <link rel="icon" type="image/png" href="/static/favicon.png">
 </head>
 <body>
@@ -186,7 +186,7 @@
       <div class="field">
         <label for="llmKey">API Key</label>
         <input id="llmKey" type="password" placeholder="sk-..." autocomplete="new-password">
-        <small id="llmKeyHint">尚未配置。Key 只保存在本机 data/settings.json。</small>
+        <small id="llmKeyHint">尚未配置。Key 只保存在当前 Windows 用户的助手设置中。</small>
       </div>
       <div class="modal-actions">
         <button class="btn ghost" data-close="settingsModal" type="button">取消</button>
@@ -230,6 +230,6 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
-  <script src="/static/app.js?v=0.2.2"></script>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>

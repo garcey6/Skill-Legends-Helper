@@ -50,7 +50,7 @@ def test_hotkey_manager_accepts_optional_debug_binding(monkeypatch):
 
 def test_agent_debug_is_opt_in_and_has_no_work_when_disabled():
     root = os.path.dirname(os.path.dirname(__file__))
-    text = open(os.path.join(root, "agent.py"), encoding="utf-8").read()
+    text = open(os.path.join(root, "app", "desktop", "controller.py"), encoding="utf-8").read()
     assert "self.debug_enabled = bool(getattr(args, \"debug\", False))" in text
     assert 'if not getattr(self, "debug_enabled", False):' in text
     assert '"debug"' in text

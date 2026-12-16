@@ -13,7 +13,8 @@ from app.live.stability import diff_ratio, is_still, median_stack
 from app.vision.blobs import segment_runs
 from app.vision.chroma import chroma
 from app.vision.glyphs import GlyphMatcher
-from app.vision.pipeline import build_result, recognize_rois
+from app.recognition import build_result
+from app.vision.pipeline import recognize_rois
 from app.vision.runes import rune_feature
 from app.vision.schools import SchoolMatcher
 
@@ -64,6 +65,20 @@ class LiveRecognitionTest(unittest.TestCase):
         result = build_result(rec, self.advisor, self.school_by_name)
         self.assertEqual(result["recommendation"]["mode"], "full")
         self.assertEqual(len(result["recommendation"]["ranking"]), 3)
+
+    def test_replay_ranks_without_generating_strategy_cards(self) -> None:
+        from unittest.mock import patch
+
+        rec = self._recognize(ROOT / "samples" / "draft_001.png")
+        heroes = [c["name"] for c in rec["heroes"]["candidates"]]
+        enabled = [self.school_by_name[s] for s in rec["schools"]["enabled"]]
+        banned = [self.school_by_name[s] for s in rec["schools"]["banned"]]
+        cards = self.advisor.recommend(heroes, enabled, banned)["recommendations"]
+        with patch.object(self.advisor, "_evidence", side_effect=AssertionError("unexpected search")):
+            result = build_result(rec, self.advisor, self.school_by_name)
+        self.assertEqual(result["recommendation"]["ranking"], [
+            {"name": c["name"], "points": c["score"]} for c in cards
+        ])
 
     def test_window_pipeline(self) -> None:
         rec = self._recognize(ROOT / "samples" / "window_draft.png")
@@ -133,15 +148,9 @@ class LiveRecognitionTest(unittest.TestCase):
         self.assertEqual(diffs, [0.0, 0.0])
 
     def test_replay_cli_module(self) -> None:
-        from tools.live_recognize import run_replay
+        from tools.live_recognize import load_assets, run_replay
 
-        result = run_replay(str(ROOT / "samples" / "frames" / "draft_002"), {
-            "layout": LAYOUT,
-            "advisor": self.advisor,
-            "school_matcher": self.school_matcher,
-            "glyph_matcher": self.glyph_matcher,
-            "school_by_name": self.school_by_name,
-        })
+        result = run_replay(str(ROOT / "samples" / "frames" / "draft_002"), load_assets(use_ocr=False))
         self.assertTrue(result["ok"])
         self.assertEqual(result["schools"]["status"], "ok")
         self.assertEqual(

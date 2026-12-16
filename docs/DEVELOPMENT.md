@@ -257,16 +257,9 @@ python tools/build_templates.py
 
 ## 运行时文件
 
-以下都是用户数据，不提交；当前仍在程序目录的 `data/` 下，后续按
-[ARCHITECTURE](../ARCHITECTURE.md) 的计划迁移到 `%APPDATA%`。
+`app/config.py` 的 `user_dir()` 返回 `%APPDATA%\SkillLegendsHelper`。`settings.json`、`server_url.txt`、`overlay_position.json`、`captures/last.png` 与 `debug/` 保存在这里。设置可能含密钥，切勿提交。网页上传的截图在内存中处理。
 
-- `data/settings.json`：保存网页设置后生成，可能包含 AI Key，已被 git 忽略。
-- `data/captures/last.png`：最近一次手动截图。
-- `data/uploads/`：网页控制台上传的截图。
-- `data/server_url.txt`：网页控制台实际地址。
-- `data/overlay_position.json`：浮窗位置。
-- `data/guides/*.md`：60 篇攻略；网页控制台可编辑。**已知债务**：随包目录可能不可写，
-  安装到 `Program Files` 时请用免安装目录，或等待后续用户攻略覆盖层。
+个人攻略在 `guides/`，用户标注在 `learned_heroes.json` 和 `templates/heroes/`。同名个人稿优先于内置稿。测试会隔离用户目录，`python tools/verify_guides.py` 只校验内置资料。开发环境请先安装 `requirements-dev.txt`。
 
 ## 发行包
 

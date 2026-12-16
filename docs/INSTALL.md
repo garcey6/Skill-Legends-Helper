@@ -114,15 +114,15 @@ python agent.py --capture-key Alt+C --toggle-key Alt+X --quit-key Ctrl+Alt+Q
 网页控制台默认 `http://127.0.0.1:8777`。如果 8777 被占用，会自动尝试 8778 及之后的端口；实际地址会打印在控制台，也会写入：
 
 ```text
-data/server_url.txt
+%APPDATA%\SkillLegendsHelper\server_url.txt
 ```
 
 常见运行文件：
 
-- `data/captures/last.png`：最近一次截图，便于排查；可用 `--no-save-capture` 关闭。
-- `data/server_url.txt`：网页控制台实际地址。
-- `data/overlay_position.json`：浮窗上次拖动后的位置。
-- `data/settings.json`：保存网页设置后生成，可能包含可选的 AI Key，不会上传。
+- `%APPDATA%\SkillLegendsHelper\captures\last.png`：最近一次截图，便于排查；可用 `--no-save-capture` 关闭。
+- `%APPDATA%\SkillLegendsHelper\server_url.txt`：网页控制台实际地址。
+- `%APPDATA%\SkillLegendsHelper\overlay_position.json`：浮窗上次拖动后的位置。
+- `%APPDATA%\SkillLegendsHelper\settings.json`：保存网页设置后生成，可能包含可选的 AI Key，不会上传。
 
 ## 下一步
 

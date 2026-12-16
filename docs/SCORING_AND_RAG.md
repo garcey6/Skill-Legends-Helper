@@ -6,7 +6,7 @@
 
 - `data/guides/` 内置 **60 篇**英雄构筑攻略，60 个英雄逐位覆盖。
 - 每篇包含主副流派、抓牌顺序、克制关系、常见失误和候选卡池依据。
-- 网页「攻略库」可以直接编辑；保存后立即重建索引，下一次识别生效，不用重启。
+- 网页「攻略库」将个人编辑保存在 `%APPDATA%\SkillLegendsHelper\guides`。保存后立即重建索引，下一次识别生效。
 - `data/hero_builds.json`、`data/curated_plans.json` 是知识库的生成/审计数据，供维护和全英雄速查使用，**不直接参与界面评分**。评分仍由 `app/kb/recommend.py` 的结构化模型产生。
 
 完整构筑和依据见：
@@ -94,7 +94,7 @@ BM25 使用中文 bigram 分词（「大招流」→ 大招 / 招流），不依
 | 基础强度 | `data/heroes.json` 的 `power`（0-100） |
 | 流派契合 | `30 + 28 × Σ(英雄与启用流派的契合度)`，上限 100 |
 | 本局环境 | 55 起；主系开放 +8/个，主系被禁 -14/个；怕的流派被禁 +7、开放 -7；完全无契合 -12 |
-| 版本数据 | 默认 50；`data/meta_stats.json` 有胜率时按 `50 + (胜率-0.5)×300` |
+| 版本数据 | 默认 50；`%APPDATA%\SkillLegendsHelper\meta_stats.json` 有胜率时按 `50 + (胜率-0.5)×300` |
 | 灵活性 | 启用流派中契合度 ≥0.5 的副系数 ×1.3，上限 4 |
 
 置信度：
@@ -126,7 +126,7 @@ BM25 使用中文 bigram 分词（「大招流」→ 大招 / 招流），不依
 
 - API 地址：`https://api.deepseek.com/v1` 或任意 OpenAI 兼容地址。
 - 模型：`deepseek-chat`。
-- API Key：只保存在本机 `data/settings.json`。
+- API Key：只保存在本机 `%APPDATA%\SkillLegendsHelper\settings.json`。
 
 不配置也能用。配置后，在网页结果卡点「AI 点评」，模型只会收到本局结构化数据和攻略摘录；系统提示词要求它不能编造机制或数值。浮窗本身不调用模型，保证识别速度。
 

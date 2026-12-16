@@ -44,6 +44,9 @@ jobs:
       - name: Unit tests and replay fixtures
         run: python -m pytest -q
 
+      - name: Verify bundled guides
+        run: python tools/verify_guides.py
+
       - name: Validation fixtures
         run: python tools/validate_cases.py --strict
 

@@ -15,6 +15,7 @@ class DevDependencyTest(unittest.TestCase):
         self.assertTrue(path.is_file(), "requirements-dev.txt is required for M1")
         lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()]
         self.assertIn("-r requirements.txt", lines)
+        self.assertIn("openpyxl==3.1.5", lines)
         pytest_lines = [line for line in lines if line.startswith("pytest")]
         self.assertEqual(len(pytest_lines), 1, pytest_lines)
         self.assertRegex(pytest_lines[0], r"^pytest==\d+\.\d+\.\d+$")
@@ -45,7 +46,7 @@ class DevDependencyTest(unittest.TestCase):
                 name="XuanJiHelper",
             )
         pairs = list(zip(command, command[1:]))
-        for module in ("pytest", "_pytest", "tests", "test"):
+        for module in ("pytest", "openpyxl", "_pytest", "tests", "test"):
             self.assertIn(("--exclude-module", module), pairs)
 
 

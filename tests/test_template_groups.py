@@ -105,8 +105,8 @@ class AssetCacheTest(unittest.TestCase):
     def test_live_agent_uses_the_resolution_aware_cache(self) -> None:
         # Guard the runtime wiring itself: layout metadata and AssetCache are
         # only useful if the live agent selects a bundle for the client width.
-        source = (ROOT / "agent.py").read_text(encoding="utf-8")
-        self.assertIn("AssetCache(", source)
+        source = (ROOT / "app/desktop/controller.py").read_text(encoding="utf-8")
+        self.assertIn("load_assets(advisor=self.runtime.advisor)", source)
         self.assertIn("asset_provider=self._live_assets_for_width", source)
         self.assertIn(".for_width(client_width)", source)
 
@@ -125,6 +125,15 @@ class AssetCacheTest(unittest.TestCase):
         self.assertNotEqual(hd.group.reference_width, qhd.group.reference_width)
         self.assertEqual(hd.group.reference_width, 1800)
         self.assertEqual(qhd.group.reference_width, 2560)
+
+
+def test_frame_replay_selects_assets_by_source_width():
+    from tools.live_recognize import load_assets, run_replay
+
+    assets = load_assets(use_ocr=False, width=2560)
+    assert assets["template_group"]["id"] == "qhd"
+    result = run_replay(str(ROOT / "samples" / "frames" / "draft_001"), assets, frames=1)
+    assert result["template_group"]["id"] == "hd"
 
 
 if __name__ == "__main__":

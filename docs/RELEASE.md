@@ -7,7 +7,9 @@
 构建依赖只在构建时安装，不进入 `requirements.txt`：
 
 ```powershell
-python -m pip install -r requirements-build.txt
+python -m pip install -r requirements-dev.txt -r requirements-build.txt
+python -m pytest -q
+python tools/verify_guides.py
 python -X utf8 tools/build_release.py
 ```
 
@@ -30,6 +32,8 @@ python -X utf8 tools/build_release.py --dry-run
 ```
 
 ## 打包内容
+
+`tools/build_release.py` 仅收录 `RUNTIME_PATTERNS` 所列的应用资源与指定文档。Wiki 索引、方案源数据、生成审计、攻略备份、个人文件及开发依赖 `openpyxl` 和 `pytest` 均排除在外。
 
 包含：
 

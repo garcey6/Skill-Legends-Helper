@@ -20,40 +20,28 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.kb.recommend import Advisor  # noqa: E402
+from app.recognition import build_result, load_assets as load_recognition_assets  # noqa: E402
 from app.live.frame import FrameSource  # noqa: E402
 from app.live.replaysrc import ImageFrameSource, ReplayFrameSource  # noqa: E402
 from app.live.stability import is_still, median_stack  # noqa: E402
 from app.live.win32src import WindowFrameSource  # noqa: E402
-from app.vision.assets import AssetCache, reference_width  # noqa: E402
-from app.vision.pipeline import build_result, recognize_rois  # noqa: E402
-
-LAYOUT_PATH = ROOT / "data" / "recognize" / "layout.json"
+from app.vision.assets import reference_width  # noqa: E402
+from app.vision.pipeline import recognize_rois  # noqa: E402
 
 
 def load_assets(
     use_ocr: bool = True,
     width: Optional[int] = None,
 ) -> Dict[str, Any]:
-    layout = json.loads(LAYOUT_PATH.read_text(encoding="utf-8"))
-    advisor = Advisor()
-    names = [h["name"] for h in advisor.heroes]
-    cache = AssetCache(
-        layout,
-        ROOT / "data" / "recognize",
-        names,
-        use_ocr=use_ocr,
-    )
-    bundle = cache.for_width(width if width is not None else reference_width(layout))
+    assets = load_recognition_assets(use_ocr=use_ocr)
+    cache = assets["cache"]
+    bundle = cache.for_width(width if width is not None else reference_width(assets["layout"]))
     return {
-        "layout": layout,
-        "advisor": advisor,
+        **assets,
         "school_matcher": bundle.school_matcher,
         "glyph_matcher": bundle.glyph_matcher,
         "ocr_matcher": bundle.ocr_matcher,
-        "school_by_name": {s["name"]: s["id"] for s in advisor.schools},
         "template_group": bundle.group.to_dict(),
-        "cache": cache,
     }
 
 
@@ -62,14 +50,15 @@ def capture_sequence(source: FrameSource, layout: Dict[str, Any], frames: int = 
     names_roi = tuple(layout["rois"]["nameplates"])
     icon_frames = []
     name_frames = []
-    for _ in range(frames):
+    for frame in range(frames):
         icon = source.grab(icons_roi)
         name = source.grab(names_roi)
         if icon is None or name is None:
             continue
         icon_frames.append(icon.image)
         name_frames.append(name.image)
-        time.sleep(float(layout.get("stability", {}).get("frame_interval_ms", 40)) / 1000.0)
+        if frame + 1 < frames:
+            time.sleep(float(layout.get("stability", {}).get("frame_interval_ms", 40)) / 1000.0)
     if not icon_frames:
         return {"error": "no frames", "state": source.state().__dict__}
     still, diffs = is_still(icon_frames)
@@ -138,84 +127,37 @@ def clean_result(
     return result
 
 
-def run_replay(path: str, assets: Dict[str, Any], frames: int = 5) -> Dict[str, Any]:
-    source = ReplayFrameSource(path)
+def _run_source(source: FrameSource, assets: dict, frames: int, kind: str, **extra) -> dict:
     seq = capture_sequence(source, assets["layout"], frames)
     if "error" in seq:
-        return {"ok": False, "error": seq["error"], "state": str(seq.get("state"))}
+        return {"ok": False, "error": seq["error"], "state": seq["state"]}
     state = seq["state"]
+    bundle = assets["cache"].for_width(state.client_w)
     rec = recognize_rois(
-        seq["icons"],
-        seq["nameplates"],
-        (state.client_w, state.client_h),
-        assets["layout"],
-        assets["school_matcher"],
-        assets["glyph_matcher"],
-        assets.get("ocr_matcher"),
-    )
-    result = build_result(rec, assets["advisor"], assets["school_by_name"])
-    return clean_result(result, "replay", seq.get("frame_id", 0), state, seq["stability"], {"ok": True, "replay": path})
-
-
-def _bundle_for(assets: Dict[str, Any], width: int) -> Dict[str, Any]:
-    """Use the same width-selected matcher bundle as the live path."""
-    cache = assets.get("cache")
-    if cache is None:
-        return assets
-    bundle = cache.for_width(width)
-    return {
-        **assets,
-        "school_matcher": bundle.school_matcher,
-        "glyph_matcher": bundle.glyph_matcher,
-        "ocr_matcher": bundle.ocr_matcher,
-    }
-
-
-def run_image(path: str, assets: Dict[str, Any]) -> Dict[str, Any]:
-    source = ImageFrameSource(path)
-    seq = capture_sequence(source, assets["layout"], 1)
-    state = seq["state"]
-    assets = _bundle_for(assets, state.client_w)
-    rec = recognize_rois(
-        seq["icons"],
-        seq["nameplates"],
-        (state.client_w, state.client_h),
-        assets["layout"],
-        assets["school_matcher"],
-        assets["glyph_matcher"],
-        assets.get("ocr_matcher"),
+        seq["icons"], seq["nameplates"], (state.client_w, state.client_h), assets["layout"],
+        bundle.school_matcher, bundle.glyph_matcher, bundle.ocr_matcher,
     )
     result = build_result(rec, assets["advisor"], assets["school_by_name"])
     return clean_result(
-        result,
-        "image",
-        seq.get("frame_id", 0),
-        state,
-        {"frames_used": 1, "diff_ratios": [], "still": True, "dropped_frames": 0, "drop_reasons": []},
-        {"ok": True, "image": path},
+        result, kind, seq["frame_id"], state, seq["stability"],
+        {"ok": True, "template_group": bundle.group.to_dict(), **extra},
     )
+
+
+def run_replay(path: str, assets: Dict[str, Any], frames: int = 5) -> Dict[str, Any]:
+    return _run_source(ReplayFrameSource(path), assets, frames, "replay", replay=path)
+
+
+def run_image(path: str, assets: Dict[str, Any]) -> Dict[str, Any]:
+    return _run_source(ImageFrameSource(path), assets, 1, "image", image=path)
 
 
 def run_live(assets: Dict[str, Any], frames: int = 5) -> Dict[str, Any]:
     source = WindowFrameSource()
     state = source.state()
     if not state.found:
-        return {"ok": False, "error": "window_not_found", "state": source.state().__dict__}
-    seq = capture_sequence(source, assets["layout"], frames)
-    if "error" in seq:
-        return {"ok": False, "error": seq["error"], "state": source.state().__dict__}
-    assets = _bundle_for(assets, state.client_w)
-    rec = recognize_rois(
-        seq["icons"],
-        seq["nameplates"],
-        (state.client_w, state.client_h),
-        assets["layout"],
-        assets["school_matcher"],
-        assets["glyph_matcher"],
-        assets.get("ocr_matcher"),
-    )
-    result = build_result(rec, assets["advisor"], assets["school_by_name"])
-    return clean_result(result, "window", seq.get("frame_id", 0), state, seq["stability"], {"ok": True})
+        return {"ok": False, "error": "window_not_found", "state": state.__dict__}
+    return _run_source(source, assets, frames, "window")
 
 
 def main() -> int:

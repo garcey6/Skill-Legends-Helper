@@ -20,7 +20,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
@@ -30,21 +30,14 @@ APP_NAME = "XuanJiHelper"
 DEFAULT_OUT = ROOT / "dist"
 DEFAULT_WORK = ROOT / "build" / "release"
 
-DATA_FORBIDDEN_FILES = {
-    "data/settings.json",
-    "data/server_url.txt",
-    "data/overlay_position.json",
-    "data/meta_stats.json",
-}
-DATA_FORBIDDEN_DIRS = {
-    "data/captures",
-    "data/uploads",
-    "data/source",
-    "data/__pycache__",
-}
+RUNTIME_PATTERNS = (
+    "data/heroes.json", "data/cards.json", "data/schools.json", "data/rules.json",
+    "data/art/**/*.png", "data/recognize/*.json", "data/templates/**/*.png", "data/guides/*.md",
+    "static/*.html", "static/*.css", "static/*.js", "static/*.png",
+    "assets/brand/app.ico", "assets/brand/window.png",
+)
 TOP_LEVEL_FILES = ("README.md", "LICENSE", "CHANGELOG.md")
 DOC_FILES = ("USER_GUIDE.md", "RISK.md", "ART_ASSETS.md", "DEVELOPMENT.md", "HOLDOUT.md", "RELEASE.md", "ROADMAP.md")
-BRAND_SOURCE = "assets/brand/source.png"
 
 
 @dataclass(frozen=True)
@@ -53,71 +46,15 @@ class ReleaseFile:
     arcname: str
 
 
-def _is_forbidden_data(relative: str) -> bool:
-    normalized = relative.replace("\\", "/")
-    if normalized in DATA_FORBIDDEN_FILES:
-        return True
-    if normalized.endswith(".pyc") or normalized.endswith("/__pycache__"):
-        return True
-    if any(normalized == item or normalized.startswith(item + "/") for item in DATA_FORBIDDEN_DIRS):
-        return True
-    return False
-
-
-def _walk_files(root: Path) -> Iterable[Path]:
-    for path in sorted(root.rglob("*")):
-        if path.is_file():
-            yield path
-
-
 def collect_release_files(root: Path = ROOT) -> List[ReleaseFile]:
     """Return runtime files only; secrets and local state never enter the zip."""
     root = Path(root)
     if not root.is_dir():
         raise FileNotFoundError(f"project root not found: {root}")
 
-    collected: List[ReleaseFile] = []
-
-    data_root = root / "data"
-    if data_root.is_dir():
-        for path in _walk_files(data_root):
-            relative = path.relative_to(root).as_posix()
-            if not _is_forbidden_data(relative):
-                collected.append(ReleaseFile(path, relative))
-
-    static_root = root / "static"
-    if static_root.is_dir():
-        for path in _walk_files(static_root):
-            collected.append(ReleaseFile(path, path.relative_to(root).as_posix()))
-
-    assets_root = root / "assets"
-    if assets_root.is_dir():
-        for path in _walk_files(assets_root):
-            relative = path.relative_to(root)
-            if relative.as_posix() == BRAND_SOURCE:
-                continue
-            collected.append(ReleaseFile(path, relative.as_posix()))
-
-    for name in TOP_LEVEL_FILES:
-        path = root / name
-        if path.is_file():
-            collected.append(ReleaseFile(path, name))
-
-    docs_root = root / "docs"
-    if docs_root.is_dir():
-        for name in DOC_FILES:
-            path = docs_root / name
-            if path.is_file():
-                collected.append(ReleaseFile(path, f"docs/{name}"))
-
-    seen: set[str] = set()
-    unique: List[ReleaseFile] = []
-    for item in collected:
-        if item.arcname in seen:
-            continue
-        seen.add(item.arcname)
-        unique.append(item)
-    return sorted(unique, key=lambda item: item.arcname)
+    patterns = (*RUNTIME_PATTERNS, *TOP_LEVEL_FILES, *(f"docs/{name}" for name in DOC_FILES))
+    paths = {p for pattern in patterns for p in root.glob(pattern) if p.is_file()}
+    return [ReleaseFile(p, p.relative_to(root).as_posix()) for p in sorted(paths)]
 
 
 def sha256_file(path: Path, chunk_size: int = 1 << 20) -> str:
@@ -212,7 +149,7 @@ def _pyinstaller_command(
         command.extend(["--icon", str(icon)])
     # Test-only dependencies must never leak into a release even if the build
     # environment happens to have them installed.
-    for module in ("pytest", "_pytest", "tests", "test"):
+    for module in ("pytest", "openpyxl", "_pytest", "tests", "test"):
         command.extend(["--exclude-module", module])
     if importlib.util.find_spec("rapidocr_onnxruntime") is not None:
         command.extend(["--collect-all", "rapidocr_onnxruntime"])

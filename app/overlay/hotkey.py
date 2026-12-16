@@ -139,3 +139,73 @@ class HotkeyManager:
     def stop(self) -> None:
         if self._thread_id:
             user32.PostThreadMessageW(self._thread_id, WM_QUIT, 0, 0)
+
+
+class KeyWatcher:
+    """Fallback for environments where WM_HOTKEY is swallowed.
+
+    GetAsyncKeyState is global, so polling it still works while the game owns
+    the foreground window.  The dispatcher below de-duplicates the two paths.
+    """
+
+    MODIFIER_VKS = {
+        MOD_CONTROL: (0x11,),   # VK_CONTROL
+        MOD_ALT: (0x12,),       # VK_MENU
+        MOD_SHIFT: (0x10,),     # VK_SHIFT
+        MOD_WIN: (0x5B, 0x5C),  # VK_LWIN / VK_RWIN
+    }
+
+    def __init__(self, combo: str) -> None:
+        mods, vk = parse_combo(combo)
+        self.vk = vk
+        self.modifiers = []
+        for bit, keys in self.MODIFIER_VKS.items():
+            if mods & bit:
+                self.modifiers.append(keys)
+        self.down = False
+
+    def pressed(self) -> bool:
+        key_down = bool(user32.GetAsyncKeyState(self.vk) & 0x8000)
+        mods_down = all(any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in keys) for keys in self.modifiers)
+        edge = key_down and mods_down and not self.down
+        self.down = key_down
+        return edge
+
+
+def choose_hotkeys(args) -> Dict[str, str]:
+    """Pick the preferred keys, falling back when another app owns them.
+
+    F8/F9 are common screenshot keys and are often already registered.  The
+    fallback is selected by actually attempting RegisterHotKey, then releasing
+    it; the real manager registers the chosen keys immediately afterwards.
+    """
+    preferred = {
+        "capture": args.capture_key,
+        "toggle": args.toggle_key,
+        "quit": args.quit_key,
+        "debug": getattr(args, "debug_key", "Alt+D"),
+    }
+    alternatives = {
+        "capture": ["F6", "F10", "Ctrl+Shift+F8"],
+        "toggle": ["F7", "F11", "Ctrl+Shift+F9"],
+        "quit": ["Ctrl+Shift+Q", "Ctrl+Alt+W", "Ctrl+Shift+X"],
+        "debug": ["Alt+Shift+D", "Ctrl+Alt+D", "Ctrl+Shift+D"],
+    }
+    chosen: Dict[str, str] = {}
+    used = set()
+    for action in ("capture", "toggle", "quit", "debug"):
+        for combo in [preferred[action]] + alternatives[action]:
+            try:
+                mods, vk = parse_combo(combo)
+            except ValueError:
+                continue
+            if (mods, vk) in used:
+                continue
+            if user32.RegisterHotKey(None, 991, mods | MOD_NOREPEAT, vk):
+                user32.UnregisterHotKey(None, 991)
+                chosen[action] = combo
+                used.add((mods, vk))
+                break
+        else:
+            chosen[action] = preferred[action]
+    return chosen

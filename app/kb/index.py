@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from .guides import Guide
 
@@ -35,7 +36,6 @@ class Chunk:
     section: str
     text: str
     source: str
-    tokens: List[str]
 
 
 def _split_long(text: str, limit: int = 560) -> List[str]:
@@ -64,20 +64,27 @@ class GuideIndex:
     def __init__(self, guides: Dict[str, Guide]) -> None:
         self.guides = guides
         self.chunks: List[Chunk] = []
-        self.df: Dict[str, int] = {}
+        self.postings: Dict[str, Dict[int, float]] = {}
+        self.by_hero: Dict[str, List[int]] = {}
         self.avgdl = 1.0
         self._build()
 
     def _build(self) -> None:
+        lengths = []
         for guide in self.guides.values():
+            fields = tokenize(guide.hero) * 2 + tokenize(guide.title)
             for section, text in guide.sections:
                 for part in _split_long(text):
                     tokens = tokenize(section + "\n" + part)
                     # the hero name and title are strong field signals
-                    tokens += tokenize(guide.hero) * 2
-                    tokens += tokenize(guide.title)
+                    tokens += fields
                     if not tokens:
                         continue
+                    idx = len(self.chunks)
+                    lengths.append(len(tokens))
+                    self.by_hero.setdefault(guide.hero, []).append(idx)
+                    for term, count in Counter(tokens).items():
+                        self.postings.setdefault(term, {})[idx] = count
                     self.chunks.append(
                         Chunk(
                             guide_hero=guide.hero,
@@ -85,47 +92,47 @@ class GuideIndex:
                             section=section,
                             text=part.strip(),
                             source=guide.source,
-                            tokens=tokens,
                         )
                     )
-        for chunk in self.chunks:
-            for term in set(chunk.tokens):
-                self.df[term] = self.df.get(term, 0) + 1
-        self.avgdl = sum(len(c.tokens) for c in self.chunks) / float(max(1, len(self.chunks)))
+        if not lengths:
+            return
+        # BM25 contributions stay fixed until the guides are reloaded.
+        self.avgdl = sum(lengths) / len(lengths)
+        k1, b = 1.5, 0.75
+        norms = [k1 * (1 - b + b * size / self.avgdl) for size in lengths]
+        for posting in self.postings.values():
+            df = len(posting)
+            idf = math.log(1.0 + (self.n - df + 0.5) / (df + 0.5))
+            for idx, tf in posting.items():
+                posting[idx] = idf * (tf * (k1 + 1)) / (tf + norms[idx])
 
     @property
     def n(self) -> int:
         return len(self.chunks)
 
-    def _idf(self, term: str) -> float:
-        df = self.df.get(term, 0)
-        return math.log(1.0 + (self.n - df + 0.5) / (df + 0.5))
-
     def search(self, query: str, hero: Optional[str] = None, top_k: int = 4) -> List[Dict[str, Any]]:
         terms = tokenize(query)
         if not terms or not self.chunks:
             return []
-        qset = list(dict.fromkeys(terms))
-        scored: List[Tuple[float, Chunk]] = []
-        k1, b = 1.5, 0.75
-        for chunk in self.chunks:
-            if hero and chunk.guide_hero != hero:
+        subset = self.by_hero.get(hero, []) if hero else None
+        scores = [0.0] * self.n
+        for term in dict.fromkeys(terms):
+            posting = self.postings.get(term)
+            if not posting:
                 continue
-            freq: Dict[str, int] = {}
-            for token in chunk.tokens:
-                freq[token] = freq.get(token, 0) + 1
-            score = 0.0
-            for term in qset:
-                tf = freq.get(term, 0)
-                if not tf:
-                    continue
-                denom = tf + k1 * (1 - b + b * len(chunk.tokens) / (self.avgdl or 1.0))
-                score += self._idf(term) * (tf * (k1 + 1)) / denom
-            if score > 0:
-                scored.append((score, chunk))
-        scored.sort(key=lambda item: item[0], reverse=True)
+            if subset is None:
+                for idx, weight in posting.items():
+                    scores[idx] += weight
+            else:
+                for idx in subset:
+                    scores[idx] += posting.get(idx, 0.0)
+        # Preserve original guide order on equal scores, independent of query term order.
+        candidates = range(self.n) if subset is None else subset
+        ranked = sorted((i for i in candidates if scores[i]), key=scores.__getitem__, reverse=True)
         results = []
-        for score, chunk in scored[:top_k]:
+        for idx in ranked[:top_k]:
+            chunk = self.chunks[idx]
+            score = scores[idx]
             results.append(
                 {
                     "hero": chunk.guide_hero,

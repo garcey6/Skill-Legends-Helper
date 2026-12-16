@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import hashlib
 import json
 from pathlib import Path
 import re
@@ -12,17 +11,15 @@ from urllib.parse import unquote, urlsplit
 
 import openpyxl
 
+if __package__:
+    from .build_guides import SOURCE_FILES, source_digest
+else:
+    from build_guides import SOURCE_FILES, source_digest
+
 
 # 步骤1：定位仓库；只读取指定的资料文件，不修改原始表格和应用数据库。
 ROOT = Path(__file__).resolve().parents[1]
 SNAPSHOT = ROOT / "data"
-SOURCE_FILES = {
-    name: SNAPSHOT / name for name in ("heroes.json", "cards.json", "schools.json", "rules.json")
-}
-SOURCE_FILES.update({
-    name: SNAPSHOT / "source" / name
-    for name in ("游戏规则.txt", "卡牌库.xlsx", "选技英雄数据.xlsx")
-})
 
 
 def read_json(path):
@@ -56,7 +53,7 @@ def main():
 
     # 步骤4：检查保存快照的哈希，防止生成后输入已被无意改动。
     for name, digest in audit["source_hashes"].items():
-        check(hashlib.sha256(SOURCE_FILES[name].read_bytes()).hexdigest() == digest,
+        check(source_digest(SOURCE_FILES[name]) == digest,
               "快照哈希改变：" + name)
 
     # 步骤5：逐位核对60位英雄的六项属性、天赋和大招，而不是仅数行数。
@@ -138,7 +135,7 @@ def main():
         sys.path.insert(0, str(repo))
         from app.kb.guides import load_guides, parse_guide
         from app.kb.index import GuideIndex
-        installed = load_guides()
+        installed = load_guides(bundled_only=True)
         check(set(installed) == set(heroes), "应用知识库英雄覆盖不符")
         index = GuideIndex(installed)
         for name in heroes:
@@ -160,7 +157,7 @@ def main():
               "limits": ["不证明实战胜率或全版本最优", "未测试真实游戏、桌面置顶和全局快捷键", "未对未知品阶倍率作推定"]}
     output = ROOT / "data/guide_validation.json"
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 1 if failures else 0
 

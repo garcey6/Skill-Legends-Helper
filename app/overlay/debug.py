@@ -15,6 +15,7 @@ from typing import Callable, Iterable, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 
+from ..config import save_json, user_dir
 from ..vision.debugframe import DebugBox, DebugFrame
 
 
@@ -31,10 +32,7 @@ LAYER_KEYS = {"1": "roi", "2": "ocr", "3": "templates"}
 
 def user_debug_dir() -> Path:
     """User-writable debug output; never under the bundled ``data/`` tree."""
-    base = os.environ.get("APPDATA")
-    if base:
-        return Path(base) / "SkillLegendsHelper"
-    return Path.home() / "AppData" / "Roaming" / "SkillLegendsHelper"
+    return user_dir()
 
 
 def position_path() -> Path:
@@ -209,12 +207,7 @@ class DebugOverlay:
 
     def _save_position(self) -> None:
         try:
-            path = position_path()
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(
-                json.dumps({"x": int(self.top.winfo_x()), "y": int(self.top.winfo_y())}),
-                encoding="utf-8",
-            )
+            save_json(position_path(), {"x": int(self.top.winfo_x()), "y": int(self.top.winfo_y())})
         except OSError:
             pass
 

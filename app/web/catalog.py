@@ -32,6 +32,7 @@ def status(runtime: Runtime) -> dict:
     return {
         "ok": True,
         "version": __version__,
+        "theme": runtime.theme,
         "heroes": len(adv.heroes),
         "portraits": portrait_count,
         "schools": len(adv.schools),

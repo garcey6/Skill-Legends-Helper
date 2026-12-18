@@ -3,31 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>选技大乱斗 · 开局助手</title>
+  <title>开局助手 · 英雄攻略</title>
   <link rel="stylesheet" href="/static/styles.css">
   <link rel="icon" type="image/png" href="/static/favicon.png">
 </head>
-<body>
+<body class="arena welcome">
   <div class="ambient ambient-a"></div>
   <div class="ambient ambient-b"></div>
   <div class="grain"></div>
 
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">选</div>
+      <img class="crest" src="/static/favicon.png" alt="">
       <div class="brand-copy">
-        <h1>选技大乱斗 <span>开局助手</span></h1>
-        <p>62 英雄 · 156 张卡牌 · 截图识别 · 三选一推荐</p>
+        <h1>选技大乱斗</h1>
+        <p>选技助手</p>
       </div>
+      <select id="theme" aria-label="浮窗与识别页主题" title="浮窗与识别页主题">
+        <option value="04">04 余晖书页</option>
+        <option value="07">07 杏色薄雾</option>
+      </select>
     </div>
     <div class="top-actions">
-      <div class="stat" title="已录入攻略的英雄数">
-        <b id="statGuides">--</b><span>篇攻略</span>
-      </div>
-      <div class="stat" title="已有头像模板的英雄数">
-        <b id="statHeroes">--</b><span>英雄识别</span>
-      </div>
-      <a class="btn ghost" href="/library">图鉴</a>
+      <a class="btn ghost" href="/library">英雄图鉴</a>
+      <a class="btn ghost" href="/library#treasures">宝物库</a>
       <button class="btn ghost" id="btnGuides" type="button">
         <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13Z"/><path d="M8 3v18"/></svg>
         攻略库
@@ -41,24 +40,19 @@
 
   <main class="workspace">
     <section class="panel left-panel">
-      <div class="panel-heading">
-        <div>
-          <span class="eyebrow">STEP 01</span>
-          <h2>上传对局截图</h2>
-        </div>
-        <span class="tiny-note">Ctrl+V 可直接粘贴</span>
-      </div>
-
       <div id="dropzone" class="dropzone">
         <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-        <div class="drop-icon">
-          <svg viewBox="0 0 24 24"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-        </div>
-        <p class="drop-title">把开局选人界面拖到这里</p>
-        <p class="drop-sub">自动识别 3 个英雄与 8 启用 / 5 禁用流派</p>
-        <div class="drop-actions">
-          <button class="btn primary small" id="btnPick" type="button">选择截图</button>
-          <button class="btn ghost small" id="btnSample" type="button">试试示例</button>
+        <div class="hero-copy">
+          <div class="signal"><i></i><span id="signalText">本地识别</span></div>
+          <h2>开局选人助手</h2>
+          <p>识别候选英雄和开放流派，选定英雄后查看专属攻略。</p>
+          <div class="drop-actions">
+            <button class="btn primary" id="btnPick" type="button">
+              <svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>上传选人截图
+            </button>
+            <button class="btn ghost" id="btnSample" type="button" hidden>试试示例</button>
+          </div>
+          <div class="paste-tip">拖放图片或按 <kbd>Ctrl</kbd> + <kbd>V</kbd> 粘贴</div>
         </div>
       </div>
 
@@ -73,7 +67,7 @@
       <div id="draftPanel" class="draft-panel" hidden>
         <div class="section-head">
           <h3>英雄候选</h3>
-          <span>识别不对可下拉修正，系统会记住新头像</span>
+          <span>识别不对时可下拉修正</span>
         </div>
         <div id="heroRow" class="hero-row"></div>
 
@@ -102,31 +96,18 @@
       </div>
     </section>
 
-    <section class="panel right-panel">
-      <div class="panel-heading">
-        <div>
-          <span class="eyebrow">STEP 02</span>
-          <h2>本局推荐</h2>
-        </div>
-        <span class="tiny-note">评分可解释 · 攻略可溯源</span>
-      </div>
-
+    <section class="panel right-panel" id="resultPanel">
       <div id="emptyState" class="empty-state">
-        <div class="empty-orbit">
-          <div class="orb orb-1"></div>
-          <div class="orb orb-2"></div>
-          <div class="orb orb-3"></div>
-          <div class="empty-core">
-            <svg viewBox="0 0 24 24"><path d="m12 3 2.2 6.1L20 12l-5.8 2.9L12 21l-2.2-6.1L4 12l5.8-2.9L12 3Z"/></svg>
-          </div>
+        <div class="panel-heading">
+          <h2>英雄攻略 <span id="statGuides"></span></h2>
+          <input id="quickSearch" type="search" aria-label="搜索英雄" placeholder="搜索英雄名或定位">
         </div>
-        <h3>等待一张开局截图</h3>
-        <p>识别英雄与流派后，会从攻略库检索证据，再按「基础强度 × 流派契合 × 本局环境 × 克制关系」给出三选一建议。</p>
-        <ul class="empty-steps">
-          <li><b>1</b> 上传截图，自动识别</li>
-          <li><b>2</b> 核对英雄与流派</li>
-          <li><b>3</b> 查看推荐与开局路线</li>
-        </ul>
+        <div id="roster"></div>
+        <div class="pager">
+          <button class="btn ghost" id="prevHeroes" aria-label="上一页">‹</button>
+          <span id="pageNumber"></span>
+          <button class="btn ghost" id="nextHeroes" aria-label="下一页">›</button>
+        </div>
       </div>
 
       <div id="loadingState" class="loading-state" hidden>
@@ -135,26 +116,33 @@
       </div>
 
       <div id="resultContent" hidden>
+        <div class="panel-heading"><h2>选人推荐</h2><button class="btn ghost small" id="btnHome">返回首页</button></div>
+        <div id="choices" aria-label="选择本局英雄"></div>
         <div id="verdictCard" class="verdict-card"></div>
-        <div class="env-card">
-          <div class="env-title">
+        <details class="env-card">
+          <summary class="env-title">
             <svg viewBox="0 0 24 24"><path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
-            本局环境
-          </div>
+            查看本局环境
+          </summary>
           <ul id="envNotes" class="env-notes"></ul>
-        </div>
+        </details>
         <div id="cards" class="cards"></div>
         <p class="disclaimer">评分是结构化数据的量化结果，不是绝对胜负预测。攻略与版本数据可随时在「攻略库」里修正。</p>
       </div>
+    </section>
+    <section id="focus" aria-label="个人攻略" hidden>
+      <div class="focus-nav">
+        <button class="btn ghost" id="backToDraft">‹ 返回选人</button>
+        <a class="btn ghost" href="/library#treasures" target="_blank" rel="noopener">宝物速查</a>
+      </div>
+      <div id="heroGuide" aria-live="polite"></div>
     </section>
   </main>
 
   <footer class="footer">
     <span>本地运行 · 截图不上传云端</span>
     <span class="dot"></span>
-    <span>浮窗：F8 识别 · F9 隐藏</span>
-    <span class="dot"></span>
-    <span>图像识别 + BM25 检索 + 可解释评分</span>
+    <span>浮窗快捷键可在助手中查看</span>
     <span class="dot"></span>
     <span id="footerVersion">v0.1.0</span>
   </footer>

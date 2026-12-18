@@ -58,6 +58,21 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(data["schools"], 13)
         self.assertGreaterEqual(data["guides"], 8)
 
+    def test_art_check_is_independent_of_theme(self):
+        status, data = self._request("GET", "/api/art-check")
+        self.assertEqual(status, 200)
+        self.assertNotIn("theme", data)
+
+    def test_theme_settings_and_live_sync(self):
+        status, _ = self._request("POST", "/api/settings", {"theme": "09"})
+        self.assertEqual(status, 400)
+        for theme in ("07", "04"):
+            status, data = self._request("POST", "/api/settings", {"theme": theme})
+            self.assertEqual(status, 200)
+            self.assertEqual(data["theme"], theme)
+            for path in ("/api/status", "/api/live", "/api/settings"):
+                self.assertEqual(self._request("GET", path)[1]["theme"], theme)
+
     def test_sample_and_recommend(self):
         status, sample = self._request("POST", "/api/sample", {})
         self.assertEqual(status, 200)

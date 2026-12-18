@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from ..config import BASE_DIR
+from ..config import BASE_DIR, DEFAULT_THEME
 from ..roster import portrait_path
 
 if TYPE_CHECKING:
@@ -15,32 +17,33 @@ if TYPE_CHECKING:
 
 WIDTH = 620
 HEIGHT = 560
-HEADER_H = 56
-SECTION_H = 336
-SCHOOLS_H = 150
-FOOTER_H = 30
-BG = (14, 20, 28)
-PANEL = (20, 28, 38)
-PANEL_2 = (24, 33, 44)
-BORDER = (43, 55, 70)
-GOLD = (231, 189, 97)
-GOLD_DIM = (176, 139, 66)
-TEXT = (233, 238, 246)
-MUTED = (147, 160, 176)
-DIM = (104, 118, 134)
-TEAL = (103, 216, 178)
-RED = (226, 118, 118)
-BLUE = (122, 167, 232)
+HEADER_H = 132
+SECTION_H = 174
+SCHOOLS_H = 78
+FOOTER_H = 60
+
+
+@dataclass(frozen=True)
+class Palette:
+    bg: str
+    panel: str
+    text: str
+    muted: str
+    accent: str
+    line: str
+    danger: str
+
+
+PALETTES = {
+    "04": Palette("#272032", "#382e43", "#f7f4fa", "#cfc6d7", "#e5c5ec", "#494053", "#f6aaa8"),
+    "07": Palette("#f5efde", "#eae1cf", "#1b292e", "#515b56", "#785125", "#d4cbb7", "#a33b39"),
+}
 
 FONT_REG = r"C:\Windows\Fonts\msyh.ttc"
 FONT_BOLD = r"C:\Windows\Fonts\msyhbd.ttc"
 FONT_FALLBACK = r"C:\Windows\Fonts\simhei.ttf"
 
 _font_cache: Dict[Tuple[int, bool], ImageFont.FreeTypeFont] = {}
-
-
-def _hex(color: Tuple[int, int, int]) -> str:
-    return "#%02x%02x%02x" % color
 
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -90,17 +93,6 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int, max_lines:
     return lines[:max_lines]
 
 
-def _chip(draw: ImageDraw.ImageDraw, x: int, y: int, text: str, color: Tuple[int, int, int], enabled: bool) -> int:
-    font = _font(11)
-    width = int(draw.textlength(text, font=font)) + 30
-    fill = (20, 42, 38) if enabled else (44, 27, 30)
-    border = (43, 82, 70) if enabled else (86, 50, 54)
-    draw.rounded_rectangle([x, y, x + width, y + 24], radius=8, fill=fill, outline=border, width=1)
-    draw.ellipse([x + 8, y + 9, x + 14, y + 15], fill=color)
-    draw.text((x + 19, y + 5), text, font=font, fill=TEXT)
-    return width
-
-
 def _skill_icon(path: str, size: Tuple[int, int] = (18, 18)) -> Optional[Image.Image]:
     if not path:
         return None
@@ -115,25 +107,6 @@ def _skill_icon(path: str, size: Tuple[int, int] = (18, 18)) -> Optional[Image.I
     except Exception:
         return None
     return None
-
-
-def _rarity_color(rarity: int) -> Tuple[int, int, int]:
-    if rarity >= 3:
-        return GOLD
-    if rarity == 2:
-        return (122, 167, 232)
-    return (156, 166, 180)
-
-
-def _card_chip(draw: ImageDraw.ImageDraw, x: int, y: int, card: Dict[str, Any]) -> int:
-    font = _font(10, True)
-    name = str(card.get("name", ""))
-    color = _rarity_color(int(card.get("rarity") or 1))
-    width = int(draw.textlength(name, font=font)) + 34
-    draw.rounded_rectangle([x, y, x + width, y + 24], radius=8, fill=(25, 32, 43), outline=color, width=1)
-    draw.ellipse([x + 8, y + 9, x + 14, y + 15], fill=color)
-    draw.text((x + 18, y + 5), name, font=font, fill=TEXT)
-    return width
 
 
 def _portrait(path: str, size: Tuple[int, int]) -> Image.Image:
@@ -152,17 +125,9 @@ def _portrait(path: str, size: Tuple[int, int]) -> Image.Image:
             pass
     placeholder = Image.new("RGB", size, (18, 25, 34))
     draw = ImageDraw.Draw(placeholder)
-    draw.rectangle([0, 0, width - 1, height - 1], outline=BORDER, width=1)
-    draw.text((width // 2, height // 2), "?", font=_font(36, True), fill=DIM, anchor="mm")
+    draw.rectangle([0, 0, width - 1, height - 1], outline='#59606a', width=1)
+    draw.text((width // 2, height // 2), "?", font=_font(36, True), fill='#c4ccd6', anchor="mm")
     return placeholder
-
-
-def _rounded_image(image: Image.Image, radius: int) -> Image.Image:
-    mask = Image.new("L", image.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, image.width - 1, image.height - 1], radius=radius, fill=255)
-    output = Image.new("RGB", image.size, BG)
-    output.paste(image, (0, 0), mask)
-    return output
 
 
 def viewport_crop(image: Image.Image, offset: int, max_height: int) -> Tuple[Image.Image, int]:
@@ -175,173 +140,179 @@ def viewport_crop(image: Image.Image, offset: int, max_height: int) -> Tuple[Ima
     return image.crop((0, offset, image.width, offset + height)), offset
 
 
-def _common_header(draw: ImageDraw.ImageDraw, title: str, right: str = "") -> None:
-    draw.rectangle([0, 0, WIDTH, 3], fill=GOLD)
-    draw.text((22, 16), title, font=_font(12, True), fill=GOLD_DIM)
-    if right:
-        # Leave room for the live "设置 / 攻略库" button at the right edge.
-        draw.text((WIDTH - 140, 17), right, font=_font(11), fill=DIM, anchor="ra")
-
-
-def render_ready(
-    settings_url: str,
-    capture_key: str = "F8",
-    toggle_key: str = "F9",
-    quit_key: str = "Ctrl+Alt+Q",
-) -> Image.Image:
-    image = Image.new("RGB", (WIDTH, 160), BG)
-    draw = ImageDraw.Draw(image)
-    _common_header(draw, "选技大乱斗 · 浮窗助手", "拖动 · %s 隐藏" % toggle_key)
-    draw.text((22, 44), "浮窗已就绪", font=_font(24, True), fill=TEXT)
-    draw.text(
-        (22, 82),
-        "%s 识别     %s 显示/隐藏     %s 退出" % (capture_key, toggle_key, quit_key),
-        font=_font(12, True),
-        fill=GOLD,
-    )
-    draw.text((22, 112), "设置与攻略库：" + settings_url, font=_font(10), fill=DIM)
-    draw.text((22, 134), "按住卡片任意位置拖动；游戏请使用无边框窗口", font=_font(9), fill=DIM)
-    return image
-
-
-def render_loading(message: str = "正在读取屏幕…", toggle_key: str = "F9") -> Image.Image:
-    image = Image.new("RGB", (WIDTH, 168), BG)
-    draw = ImageDraw.Draw(image)
-    _common_header(draw, "选技大乱斗 · 浮窗助手", "拖动 · %s 隐藏" % toggle_key)
-    draw.text((22, 58), message, font=_font(22, True), fill=TEXT)
-    draw.text((22, 96), "正在定位英雄与流派，请稍候", font=_font(12), fill=MUTED)
-    for index in range(3):
-        x = 22 + index * 18
-        draw.rounded_rectangle([x, 128, x + 12, 134], radius=3, fill=GOLD if index == 0 else GOLD_DIM)
-    return image
-
-
-def render_error(
-    message: str,
-    hint: str = "",
-    capture_key: str = "F8",
-    toggle_key: str = "F9",
-    quit_key: str = "Ctrl+Alt+Q",
-) -> Image.Image:
-    image = Image.new("RGB", (WIDTH, 250), BG)
-    draw = ImageDraw.Draw(image)
-    draw.rectangle([0, 0, WIDTH, 3], fill=RED)
-    draw.text((22, 16), "选技大乱斗 · 浮窗助手", font=_font(12, True), fill=RED)
-    draw.text((WIDTH - 22, 17), "拖动 · %s 隐藏" % toggle_key, font=_font(10), fill=DIM, anchor="ra")
-    draw.text((22, 50), "没有读到选人界面", font=_font(24, True), fill=TEXT)
-    lines = _wrap(draw, message, _font(12), WIDTH - 44, 3)
-    y = 92
-    for line in lines:
-        draw.text((22, y), line, font=_font(12), fill=MUTED)
-        y += 21
-    if hint:
-        hint_lines = _wrap(draw, hint, _font(11), WIDTH - 44, 3)
-        y += 6
-        for line in hint_lines:
-            draw.text((22, y), line, font=_font(11), fill=DIM)
-            y += 19
-    draw.text(
-        (22, 208),
-        "%s 重试     %s 隐藏     %s 退出" % (capture_key, toggle_key, quit_key),
-        font=_font(11, True),
-        fill=GOLD,
-    )
-    return image
-
-
-def _render_hero_section(
-    draw: ImageDraw.ImageDraw,
-    image: Image.Image,
-    card: Dict[str, Any],
-    y: int,
-    index: int,
-) -> None:
-    """One full single-hero card.  Stacking these preserves the old detail."""
-    accent = GOLD if index == 0 else (BLUE if index % 2 else TEAL)
-    top = y + 2
-    bottom = y + SECTION_H - 8
-    draw.rounded_rectangle([14, top, WIDTH - 14, bottom], radius=14, fill=PANEL, outline=BORDER, width=1)
-    draw.rounded_rectangle([14, top, 20, bottom], radius=5, fill=accent)
-
-    portrait = _portrait(card.get("art") or card.get("portrait", ""), (72, 88))
-    image.paste(_rounded_image(portrait, 10), (32, top + 16))
-    draw.rectangle([32, top + 16, 103, top + 103], outline=(54, 68, 86), width=1)
-
-    name = str(card.get("name", ""))
-    draw.text((116, top + 9), name, font=_font(28, True), fill=TEXT)
-    name_width = draw.textlength(name, font=_font(28, True))
-    tier = str(card.get("tier", "?"))
-    tier_x = 116 + int(name_width) + 9
-    draw.rounded_rectangle(
-        [tier_x, top + 16, tier_x + 32, top + 34],
-        radius=5,
-        fill=(40, 34, 22),
-        outline=(92, 74, 40),
-        width=1,
-    )
-    draw.text((tier_x + 16, top + 25), tier, font=_font(10, True), fill=GOLD, anchor="mm")
-
-    rank = "首选" if index == 0 else "第 %d" % (index + 1)
-    draw.text((WIDTH - 28, top + 10), rank, font=_font(10, True), fill=GOLD if index == 0 else DIM, anchor="ra")
-    draw.text((WIDTH - 28, top + 26), str(card.get("score", 0)), font=_font(40, True), fill=GOLD, anchor="ra")
-    draw.text((WIDTH - 28, top + 72), "分", font=_font(10), fill=DIM, anchor="ra")
-
-    role = str(card.get("role", ""))
-    schools = (card.get("build") or {}).get("schools") or []
-    route = " + ".join(schools[:2])
-    conf = {"high": "高置信", "medium": "中等", "low": "低", "backup": "备选"}.get(
-        str(card.get("confidence", "")), ""
-    )
-    meta_line = role + (" · 路线 " + route if route else "") + (" · " + conf if conf else "")
-    draw.text((116, top + 48), meta_line, font=_font(12), fill=MUTED)
-    if "power" in card and card["power"] is None:
-        draw.text((116, top + 67), "面板待补，流派和评分仅供参考", font=_font(9), fill=(206, 160, 98))
-    elif not card.get("has_guide"):
-        draw.text((116, top + 67), "暂无完整攻略，结论仅供参考", font=_font(9), fill=(206, 160, 98))
-
-    talent = _skill_icon(card.get("talent_icon", ""), (18, 18))
-    if talent is not None:
-        image.paste(talent, (116, top + 82), talent)
-    draw.text((138, top + 84), "天赋", font=_font(8.5), fill=DIM)
-    ultimate = _skill_icon(card.get("ultimate_icon", ""), (18, 18))
-    if ultimate is not None:
-        image.paste(ultimate, (176, top + 82), ultimate)
-    draw.text((198, top + 84), "大招", font=_font(8.5), fill=DIM)
-
-    draw.text((32, top + 116), "为什么", font=_font(10.5, True), fill=GOLD_DIM)
-    reasons = card.get("reasons") or []
-    reason_text = "  ".join(str(r).rstrip("。；") for r in reasons[:2])
-    lines = _wrap(draw, reason_text, _font(12), WIDTH - 64, 3)
-    for line_index, line in enumerate(lines):
-        draw.text((32, top + 134 + line_index * 18), line, font=_font(12), fill=(203, 213, 225))
-
-    core_cards = card.get("core_cards") or []
-    if core_cards:
-        draw.text((32, top + 194), "核心卡", font=_font(10.5, True), fill=GOLD_DIM)
-        draw.text((96, top + 194), "优先围绕主系抓取", font=_font(9.5), fill=DIM)
-        x = 32
-        for item in core_cards[:3]:
-            x += _card_chip(draw, x, top + 212, item) + 6
-        effect = _wrap(draw, str(core_cards[0].get("desc", "")), _font(10), WIDTH - 64, 2)
-        for line_index, line in enumerate(effect):
-            draw.text((32, top + 242 + line_index * 14), "· " + line, font=_font(10), fill=MUTED)
+@lru_cache(maxsize=2)
+def _artwork(theme):
+    """Cache the two small UI decorations, never the full-size source."""
+    size = (206, 77) if theme == "04" else (165, FOOTER_H)
+    with Image.open(BASE_DIR / "static" / f"elf-{theme}.png") as source:
+        art = ImageOps.fit(source.convert("RGB"), size, Image.LANCZOS)
+    mask = Image.new("L", size, 0)
+    draw = ImageDraw.Draw(mask)
+    if theme == "04":
+        draw.rounded_rectangle((0, 0, size[0]-1, size[1]-1), 13, fill=202)
     else:
-        draw.text((32, top + 194), "注意事项", font=_font(10.5, True), fill=GOLD_DIM)
-        risks = "  ".join(card.get("risks") or [])
-        for line_index, line in enumerate(_wrap(draw, risks, _font(11), WIDTH - 64, 3)):
-            draw.text((32, top + 212 + line_index * 16), line, font=_font(11), fill=MUTED)
+        draw.rectangle((0, 0, *size), fill=221)
+    for x in range(84):
+        draw.line((x, 0, x, size[1]), fill=round(x / 84 * (202 if theme == "04" else 221)))
+    return art, mask
 
-    build_steps = (card.get("build") or {}).get("steps") or []
-    opening = [
-        step
-        for step in build_steps
-        if not str(step).startswith("主路线") and not str(step).startswith("副路线")
-    ]
-    opening_line = str(opening[0]) if opening else "前 3 回合先补生存，4~10 回合集中堆主系。"
-    draw.text((32, top + 278), "开局", font=_font(10.5, True), fill=GOLD_DIM)
-    lines = _wrap(draw, opening_line, _font(10.5), WIDTH - 64, 2)
-    for line_index, line in enumerate(lines):
-        draw.text((32, top + 296 + line_index * 15), "· " + line, font=_font(10.5), fill=(180, 192, 206))
+
+def _face(image, card, x, y, size, circle=False):
+    face = _portrait(card.get("art") or card.get("portrait", ""), (size, size))
+    mask = Image.new("L", face.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, size-1, size-1), size // (2 if circle else 4), fill=255)
+    image.paste(face, (x, y), mask)
+
+
+def _button(image, rect, label, action, primary=False):
+    p = PALETTES[image.info["theme"]]
+    x, y, right, bottom = rect
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle(rect, 8, fill=p.accent if primary else p.panel, outline=p.accent if primary else p.line)
+    draw.text(((x+right)//2, (y+bottom)//2), label, anchor="mm", font=_font(13, True),
+              fill=p.bg if primary else p.accent)
+    image.info["actions"].insert(0, (*rect, action))
+
+
+def _page(theme, height, title, subtitle, card=None):
+    p = PALETTES[theme]
+    image = Image.new("RGB", (WIDTH, height), p.bg)
+    image.info.update(theme=theme, actions=[])
+    draw = ImageDraw.Draw(image)
+    if theme == "04":
+        draw.rounded_rectangle((10, 10, 609, 86), 13, fill=p.panel)
+    else:
+        draw.line((0, 86, 619, 86), fill=p.line)
+    art, mask = _artwork(theme)
+    image.paste(art, (404, 10) if theme == "04" else (455, height - FOOTER_H), mask)
+    if card:
+        _face(image, card, 22, 22, 52, circle=theme == "04")
+    x = 88 if card else 22
+    draw.text((x, 18), title, font=_font(23, True), fill=p.text)
+    for line in _wrap(draw, subtitle, _font(14), 270-x, 1):
+        draw.text((x, 54), line, font=_font(14), fill=p.muted)
+    # The native settings control sits directly above this switch.
+    _button(image, (282, 48, 398, 77), "切至杏色薄雾" if theme == "04" else "切至余晖书页", "theme")
+    return image
+
+
+def _footer(image, text):
+    p = PALETTES[image.info["theme"]]
+    y = image.height - FOOTER_H
+    draw = ImageDraw.Draw(image)
+    draw.line((0, y, WIDTH-1, y), fill=p.line)
+    draw.text((22, y+30), text, font=_font(13), fill=p.muted, anchor="lm")
+
+
+def render_ready(settings_url: str, capture_key="F8", toggle_key="F9", quit_key="Ctrl+Alt+Q",
+                 *, theme=DEFAULT_THEME) -> Image.Image:
+    image = _page(theme, 160, "等待英雄选择", "选定英雄后自动切换到个人攻略")
+    _footer(image, f"{capture_key}  识别      {toggle_key}  隐藏      {quit_key}  退出")
+    return image
+
+
+def render_loading(message="正在读取屏幕…", toggle_key="F9", *, theme=DEFAULT_THEME) -> Image.Image:
+    image = _page(theme, 168, message, "正在定位英雄与流派，请稍候")
+    _footer(image, f"{toggle_key}  隐藏")
+    return image
+
+
+def render_error(message: str, hint="", capture_key="F8", toggle_key="F9", quit_key="Ctrl+Alt+Q",
+                 *, theme=DEFAULT_THEME) -> Image.Image:
+    p = PALETTES[theme]
+    image = _page(theme, 250, "没有读到选人界面", "识别提示")
+    image.info["error"] = (message, hint)
+    draw = ImageDraw.Draw(image)
+    y = 94
+    for text, color in ((message, p.text), (hint, p.muted)):
+        for line in _wrap(draw, text, _font(14), 575, 2):
+            draw.text((22, y), line, font=_font(14), fill=color)
+            y += 23
+    _footer(image, f"{capture_key}  重试      {toggle_key}  隐藏      {quit_key}  退出")
+    return image
+
+
+def _opening(card):
+    return [s for s in card["build"]["steps"] if not s.startswith(("主路线", "副路线"))]
+
+
+def _route(card):
+    return "   ·   ".join(card["build"]["schools"]) or card.get("role", "")
+
+
+def _chips(draw, p, cards, x, y):
+    for item in cards[:3]:
+        label = item["name"]
+        font = _font(14)
+        width = int(draw.textlength(label, font=font)) + 38
+        draw.rounded_rectangle((x, y, x+width, y+31), 8, fill=p.panel)
+        draw.polygon([(x+10, y+16), (x+14, y+12), (x+18, y+16), (x+14, y+20)], fill=p.accent)
+        draw.text((x+24, y+16), label, font=font, fill=p.text, anchor="lm")
+        x += width + 10
+
+
+def render_guide(card, treasures=(), *, theme=DEFAULT_THEME, expanded=False,
+                 capture_key="F8", toggle_key="F9") -> Image.Image:
+    """Use the dark inset title or the light side labels, keeping the same guide data."""
+    p = PALETTES[theme]
+    side = theme == "07"
+    cards = card.get("core_cards", [])
+    sections = []
+    if treasures:
+        sections.append(("第一阶段宝物", [(name, effect, "") for name, effect in treasures]))
+    sections.append(("开局抓牌", [("", step, "") for step in _opening(card)]))
+    if cards:
+        sections.append(("核心卡", []))
+    sections.append(("英雄机制", [("天赋", card.get("talent"), card.get("talent_icon")),
+                                  ("大招", card.get("ultimate"), card.get("ultimate_icon"))]))
+    if expanded:
+        if card.get("risks"):
+            sections.append(("注意事项", [("", risk, "") for risk in card["risks"]]))
+        if cards:
+            sections.append(("卡牌效果", [(c["name"], c.get("desc"), "") for c in cards]))
+
+    # Measure before allocating the scrollable image.
+    measure = ImageDraw.Draw(Image.new("L", (1, 1)))
+    blocks = []
+    y = 94
+    for title, rows in sections:
+        inline = not rows or (side and title != "第一阶段宝物")
+        start = 128 if inline else 22
+        blocks.append((title, y))
+        y += 15 if inline else 47
+        if not rows:
+            y += 31
+        for name, body, icon in rows:
+            x = start + (86 if icon else 120 if name else 0)
+            lines = _wrap(measure, body or "", _font(15), 598-x, 12)
+            blocks.append((name, icon, lines, y, start, x))
+            y += max(36 if icon else 24, len(lines)*24) + 9
+        y += 6 if rows else 15
+
+    image = _page(theme, y+FOOTER_H, card["name"], _route(card), card)
+    draw = ImageDraw.Draw(image)
+    for block in blocks:
+        if len(block) == 2:
+            title, top = block
+            if top > 94:
+                draw.line((22, top, 598, top), fill=p.line)
+            draw.text((22, top+17), title, font=_font(16, True), fill=p.accent)
+            if title == "核心卡":
+                _chips(draw, p, cards, 128, top+15)
+            continue
+        name, icon, lines, top, start, x = block
+        skill = _skill_icon(icon, (34, 34))
+        if skill:
+            image.paste(skill, (start, top), skill)
+        if icon:
+            top += 5
+        draw.text((start + (43 if icon else 0), top), name, font=_font(15, True), fill=p.text)
+        for i, line in enumerate(lines):
+            draw.text((x, top+24*i), line, font=_font(15), fill=p.text)
+    _footer(image, f"{capture_key}  识别    {toggle_key}  隐藏")
+    _button(image, (331, y+13, 439, y+46), "收起详情" if expanded else "攻略详情", "more")
+    _button(image, (213, y+13, 319, y+46), "‹  切换英雄", "back")
+    return image
 
 
 def render_result(
@@ -351,56 +322,52 @@ def render_result(
     capture_key: str = "F8",
     toggle_key: str = "F9",
     quit_key: str = "Ctrl+Alt+Q",
+    *, theme=DEFAULT_THEME,
 ) -> Image.Image:
     cards = result.get("recommendations") or []
     if not cards:
-        return render_error(
-            "没有可推荐的英雄。",
-            "请确认截图包含完整的选人界面。",
-            capture_key,
-            toggle_key,
-            quit_key,
-        )
-
-    height = HEADER_H + SECTION_H * len(cards) + SCHOOLS_H + FOOTER_H + 12
-    image = Image.new("RGB", (WIDTH, height), BG)
+        return render_error("没有可推荐的英雄。", "请确认截图包含完整的选人界面。",
+                            capture_key, toggle_key, quit_key, theme=theme)
+    p = PALETTES[theme]
+    step = SECTION_H if len(cards) > 1 else 300
+    school_y = HEADER_H + step * len(cards)
+    height = school_y + SCHOOLS_H + FOOTER_H
+    image = _page(theme, height, "选人推荐", warning or f"{len(cards)} 位候选英雄   ·   点选查看攻略")
+    image.info["warning"] = warning
     draw = ImageDraw.Draw(image)
-    _common_header(draw, "选技大乱斗 · 浮窗助手", "拖动 · %s 隐藏" % toggle_key)
-    hero_count = len(cards)
-    draw.text(
-        (22, 35),
-        "共 %d 个英雄%s" % (hero_count, " · 滚轮查看全部" if hero_count > 2 else ""),
-        font=_font(9.5),
-        fill=DIM,
-    )
-    if warning:
-        draw.text((WIDTH - 22, 30), warning, font=_font(9), fill=(206, 160, 98), anchor="ra")
+    width = 582 // len(cards)
+    for i, card in enumerate(cards):
+        x = 22 + i * width
+        _button(image, (x, 95, x + width - 6, 127), card["name"], card["name"])
+    for i, card in enumerate(cards):
+        top = HEADER_H + step * i
+        if i:
+            draw.line((22, top, 598, top), fill=p.line)
+        _face(image, card, 22, top+14, 52)
+        draw.text((87, top+13), card["name"], font=_font(18, True), fill=p.text)
+        draw.text((87, top+43), _route(card), font=_font(14), fill=p.muted)
+        color = p.muted if i else p.accent
+        draw.text((479, top+12), str(card["score"]), font=_font(22, True), fill=color, anchor="ra")
+        draw.text((478, top+44), "备选" if i else "首选", font=_font(13), fill=color, anchor="ra")
+        _button(image, (500, top+22, 598, top+58), "选定英雄", card["name"], not i)
+        image.info["actions"].append((22, top, 598, top+step-1, card["name"]))
+        opening = next(iter(_opening(card)), card.get("summary", ""))
+        y = top+76
+        if len(cards) == 1:
+            for line in _wrap(draw, (card.get("reasons") or [""])[0], _font(15), 576, 3):
+                draw.text((22, y), line, font=_font(15), fill=p.muted)
+                y += 24
+            y += 10
+        for j, line in enumerate(_wrap(draw, opening, _font(15), 576, 4 if len(cards)==1 else 2)):
+            draw.text((22, y+24*j), line, font=_font(15), fill=p.text)
+        _chips(draw, p, card.get("core_cards", []), 22, top+step-45)
 
-    for index, card in enumerate(cards):
-        _render_hero_section(draw, image, card, HEADER_H + index * SECTION_H, index)
-
-    school_y = HEADER_H + SECTION_H * len(cards) + 4
-    enabled = (result.get("draft") or {}).get("enabled") or []
-    banned = (result.get("draft") or {}).get("banned") or []
-    draw.text((22, school_y), "启用 8", font=_font(10, True), fill=TEAL)
-    x = 22
-    y = school_y + 18
-    for school in enabled:
-        width = _chip(draw, x, y, str(school.get("name", "")), TEAL, True)
-        x += width + 6
-
-    draw.text((22, school_y + 54), "禁用 5", font=_font(10, True), fill=RED)
-    x = 22
-    y = school_y + 72
-    for school in banned:
-        width = _chip(draw, x, y, str(school.get("name", "")), RED, False)
-        x += width + 6
-
-    footer_y = height - 24
-    draw.line([22, footer_y - 8, WIDTH - 22, footer_y - 8], fill=BORDER, width=1)
-    draw.text((22, footer_y), "%s 重新识别    %s 退出" % (capture_key, quit_key), font=_font(9), fill=DIM)
-    right = ""
-    if meta is not None:
-        right = "%s · %.2fs · %d×%d" % (meta.method, meta.elapsed, meta.image.width, meta.image.height)
-    draw.text((WIDTH - 22, footer_y), right, font=_font(8), fill=DIM, anchor="ra")
+    draw.line((22, school_y, 598, school_y), fill=p.line)
+    draft = result.get("draft") or {}
+    for y, key, title, color in ((school_y+13, "enabled", "启用", p.accent),
+                                 (school_y+43, "banned", "禁用", p.danger)):
+        names = [s["name"] for s in draft.get(key, [])]
+        draw.text((22, y), f"{title} {len(names)}", font=_font(14, True), fill=color)
+        draw.text((90, y), "   ".join(names), font=_font(14), fill=p.text)
+    _footer(image, f"{capture_key}  重新识别      {toggle_key}  隐藏      {quit_key}  退出")
     return image

@@ -8,9 +8,9 @@ import threading
 import time
 import traceback
 import webbrowser
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
-from ..config import guide_editor_url, user_dir
+from ..config import DATA_DIR, DEFAULT_THEME, guide_editor_url, load_json, user_dir
 from ..live.sampler import LiveSampler
 from ..live.stability import roi_overlap_rects
 from ..live.win32src import WindowFrameSource
@@ -18,7 +18,7 @@ from ..overlay import capture
 from ..overlay.debug import DebugOverlay
 from ..overlay.hotkey import HotkeyManager, KeyWatcher, choose_hotkeys
 from ..overlay.hud import Hud
-from ..overlay.render import render_error, render_loading, render_result
+from ..overlay.render import render_error, render_guide, render_loading, render_ready, render_result
 from ..recognition import load_assets
 from ..runtime import Runtime
 from ..vision.assets import AssetCache, reference_width
@@ -36,7 +36,11 @@ def hero_warning(candidates: List[Dict[str, Any]]) -> str:
 
 
 class Agent:
-    def __init__(self, args: argparse.Namespace) -> None:
+    theme = DEFAULT_THEME
+    _expanded = False
+
+    def __init__(self, args: argparse.Namespace, *, wake_requested: Callable[[], bool] = lambda: False) -> None:
+        self.wake_requested = wake_requested
         self.args = args
         self.hotkeys_cfg = choose_hotkeys(args)
         self.capture_key = self.hotkeys_cfg["capture"]
@@ -57,6 +61,13 @@ class Agent:
             settings_command=self.open_guide_editor,
         )
         self.runtime = Runtime()
+        self.hud.theme = self.theme = self.runtime.theme
+        self.hud.action_command = self._select_hero
+        self._draft = None
+        self._selected = None
+        self._first_treasures = {t["name"]: t["effects"]["1"] for t in
+                                 load_json(DATA_DIR / "treasures.json", {}).get("treasures", [])
+                                 if "1" in t["available_stages"]}
         self.live_queue: "queue.Queue[Any]" = queue.Queue()
         self.live_sampler: Optional[LiveSampler] = None
         self.live_source: Optional[WindowFrameSource] = None
@@ -130,6 +141,7 @@ class Agent:
             after_capture=self._after_live_capture,
             mask_provider=self._live_mask_rects,
         )
+        self.live_sampler.treasure_names = set(self._first_treasures)
         self.live_sampler.start()
         print("自动识别已开启：进入选人界面后无需按键。", flush=True)
 
@@ -264,7 +276,17 @@ class Agent:
             self.shutdown()
 
     # ------------------------------------------------------------------- loop
+    def reveal(self) -> None:
+        if self.debug_enabled:
+            self._toggle_debug()
+        elif not self.hud.visible:
+            self._restore_hud_after_debug()
+        self.hud.root.lift()
+
     def poll(self) -> None:
+        if self.wake_requested():
+            self.reveal()
+        self._sync_theme()
         for action, watcher in self.watchers.items():
             try:
                 if watcher.pressed():
@@ -387,10 +409,101 @@ class Agent:
             self.debug_overlay = None
         self._restore_hud_after_debug()
 
+    def _guide_image(self, card):
+        return render_guide(card, self._treasures, theme=self.theme, expanded=self._expanded,
+                            capture_key=self.capture_key, toggle_key=self.toggle_key)
+
+    def _sync_theme(self):
+        """Apply web or HUD changes on the Tk thread without re-running recognition."""
+        if self.theme == self.runtime.theme:
+            return
+        self.hud.theme = self.theme = self.runtime.theme
+        current = self.hud.last_source
+        keys = self.capture_key, self.toggle_key, self.quit_key
+        if self._draft:
+            showing_result = current is self._live_last_image
+            self._comparison = render_result(self._draft, None, self._comparison.info["warning"],
+                                             *keys, theme=self.theme)
+            card = self.runtime.live_view["selected"]
+            self._live_last_image = self._guide_image(card) if card else self._comparison
+            if showing_result:
+                self._display(self._live_last_image)
+                return
+        if current is not None:
+            if "error" in current.info:
+                self._display(render_error(*current.info["error"], *keys, theme=self.theme))
+            else:
+                self._display(render_ready(self.server_url, *keys, theme=self.theme))
+
+    def _set_draft(self, rec, image):
+        if getattr(self, "_draft", None) and self._draft["draft"] == rec["draft"] and self._selected:
+            return
+        self._draft = rec
+        self._comparison = image
+        self._treasures = []
+        self._selected = None
+        self._select_hero("back")
+
+    def _select_hero(self, name, confirmed=False):
+        if name == "theme":
+            self.runtime.save_settings({"theme": "07" if self.theme == "04" else "04"})
+            self._sync_theme()
+            return
+        if not self._draft:
+            return
+        if name == "more":
+            self._expanded = not self._expanded
+            self._live_last_image = self._guide_image(self.runtime.live_view["selected"])
+            self._display(self._live_last_image)
+            return
+        if name != self._selected:
+            self._expanded = False
+        cards = self._draft["recommendations"]
+        card = next((c for c in cards if c["name"] == name), None)
+        if name == "back":
+            self._selected = None
+            image = self._comparison
+        else:
+            if not card:
+                # Random picks can resolve to a hero outside the draft.
+                if not confirmed or name not in self.runtime.advisor.hero_by_name:
+                    return
+                draft = self._draft["draft"]
+                enabled = [s["id"] for s in draft["enabled"]]
+                banned = [s["id"] for s in draft["banned"]]
+                card = self.runtime.advisor.recommend([name], enabled, banned)["recommendations"][0]
+            self._selected = name
+            image = self._guide_image(card)
+        self.runtime.live_view = {"revision": str(time.monotonic_ns()), "result": self._draft,
+                                  "selected": card, "treasures": self._treasures}
+        self._live_last_image = image
+        self._display(image)
+
+    def _display(self, image):
+        if self.hud.visible:
+            self.hud.show(image, self.last_game_hwnd)
+        else:
+            self.hud.last_source = image
+
     def _handle_live(self, state: str, result: Optional[Dict[str, Any]]) -> None:
-        self._maybe_debug(result)
+        if state not in ("SELECTED", "TREASURES"):
+            self._maybe_debug(result)
         if getattr(self, "debug_enabled", False):
             # Debug mode owns the screen; the HUD is restored when it is closed.
+            return
+        if state == "SELECTED" and result:
+            self._select_hero(result["hero"], confirmed=True)
+            return
+        if state == "TREASURES" and result:
+            self._treasures = [(name, self._first_treasures[name]) for name in result["names"]]
+            if self._selected:
+                self._select_hero(self._selected, confirmed=True)
+            return
+        if state == "IDLE":
+            self._draft = self._selected = self._live_last_image = None
+            self.runtime.live_view = None
+            self.hud.last_source = None
+        elif getattr(self, "_selected", None) and (state != "READY" or not result):
             return
         now = time.monotonic()
         if state == "READY":
@@ -428,20 +541,17 @@ class Agent:
         hero_names = [str(c.get("name")) for c in candidates if c.get("name")]
         if not hero_names:
             return
-        if not self.hud.visible:
-            return
         enabled = [self.live_school_by_name[n] for n in schools.get("enabled", []) if n in self.live_school_by_name]
         banned = [self.live_school_by_name[n] for n in (schools.get("banned") or []) if n in self.live_school_by_name]
         if len(enabled) != 8 or len(banned) != 5:
             return
         warning = hero_warning(candidates)
         rec = self.runtime.advisor.recommend(hero_names, enabled, banned)
-        image = render_result(rec, None, warning, self.capture_key, self.toggle_key, self.quit_key)
+        image = render_result(rec, None, warning, self.capture_key, self.toggle_key, self.quit_key, theme=self.theme)
         hwnd = self.live_source.hwnd if self.live_source is not None else self.last_game_hwnd
         self.last_game_hwnd = hwnd
-        self.hud.show(image, hwnd)
+        self._set_draft(rec, image)
         self._live_has_result = True
-        self._live_last_image = image
         top = (rec.get("recommendations") or [{}])[0]
         print(
             "[live] %s -> %s %.1f"
@@ -496,10 +606,10 @@ class Agent:
                 % (shot.window_title, shot.image.width, shot.image.height, shot.method, shot.elapsed),
                 flush=True,
             )
-            self.hud.show(render_loading("正在识别英雄与流派…", self.toggle_key), hwnd)
+            self.hud.show(render_loading("正在识别英雄与流派…", self.toggle_key, theme=self.theme), hwnd)
             self.hud.root.update()
 
-            result = self.runtime.recognizer.analyze(shot.image)
+            result = self.runtime.analyze(shot.image)
             heroes = [h["name"] for h in result.get("heroes", []) if h.get("name")]
             enabled = [s["id"] for s in result["schools"]["enabled"]]
             banned = [s["id"] for s in result["schools"]["banned"]]
@@ -510,10 +620,7 @@ class Agent:
                 diag = result.get("diagnostics") or {}
                 if not diag.get("panel_found", True):
                     message = "当前画面没有流派面板。"
-                    hint = (
-                        "没有找到右下角 13 流派面板和 5 个禁用红圈；如果画面只有 3 个英雄和 8 个底栏图标，"
-                        "这一屏无法判断 8 启用 / 5 禁用。请等完整选人界面出现后再按 %s。" % self.capture_key
-                    )
+                    hint = f"请确保底部 8 本流派书和英雄名牌清晰可见，再按 {self.capture_key}。"
                 elif len(heroes) < 2:
                     message = "英雄头像没有匹配。"
                     hint = (
@@ -526,13 +633,14 @@ class Agent:
                 if not self.args.no_save_capture:
                     hint += f"截图已保存到 {capture_dir / 'last.png'}。"
                 self.hud.show(
-                    render_error(message, hint, self.capture_key, self.toggle_key, self.quit_key),
+                    render_error(message, hint, self.capture_key, self.toggle_key, self.quit_key, theme=self.theme),
                     hwnd,
                 )
                 return
             rec = self.runtime.advisor.recommend(heroes, enabled, banned)
-            image = render_result(rec, shot, warning, self.capture_key, self.toggle_key, self.quit_key)
-            self.hud.show(image, hwnd)
+            image = render_result(rec, shot, warning, self.capture_key, self.toggle_key, self.quit_key, theme=self.theme)
+            self._selected = None
+            self._set_draft(rec, image)
             top = (rec.get("recommendations") or [{}])[0]
             print(
                 "[result] heroes=%s -> %s %.1f (%dms)"
@@ -549,6 +657,7 @@ class Agent:
                         self.capture_key,
                         self.toggle_key,
                         self.quit_key,
+                        theme=self.theme,
                     ),
                     self.last_game_hwnd,
                 )

@@ -46,6 +46,14 @@ class ShortcutSpecTest(unittest.TestCase):
         self.assertEqual(spec.arguments, "")
         self.assertEqual(spec.working_directory, exe.parent)
 
+    def test_packaged_shortcut_requires_only_exe(self):
+        (self.root / "agent.py").unlink()
+        exe = self.root / "XuanJiHelper.exe"
+        with self.assertRaises(FileNotFoundError):
+            build_shortcut(root=self.root, packaged_exe=exe)
+        exe.touch()
+        self.assertEqual(build_shortcut(root=self.root, packaged_exe=exe).icon, exe)
+
     def test_dry_run_does_not_create_a_desktop_file(self) -> None:
         target = self.root / "desktop"
         target.mkdir()

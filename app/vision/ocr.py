@@ -7,6 +7,7 @@ they contain no readable school name.
 from __future__ import annotations
 
 import difflib
+import threading
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -49,6 +50,7 @@ class RapidOcrNameMatcher:
     def __init__(self, names: List[str]) -> None:
         self.names = list(dict.fromkeys(names))
         self._engine = None
+        self._ocr_lock = threading.Lock()
         self._error = ""
         self._warmed = False
 
@@ -66,6 +68,7 @@ class RapidOcrNameMatcher:
         except Exception as exc:  # OCR is optional; glyph matcher still works.
             self._error = str(exc)
             self._engine = None
+        self._ocr_lock = threading.Lock()
         return self._engine
 
     @property
@@ -146,7 +149,8 @@ class RapidOcrNameMatcher:
             image = image.resize((image.width * 2, image.height * 2), Image.LANCZOS)
         bgr = np.asarray(image, dtype=np.uint8)[:, :, ::-1]
         try:
-            result, _ = engine(bgr, use_det=False, use_cls=False, use_rec=True)
+            with self._ocr_lock:
+                result, _ = engine(bgr, use_det=False, use_cls=False, use_rec=True)
         except Exception:
             return "", 0.0
         if not result:
@@ -165,6 +169,24 @@ class RapidOcrNameMatcher:
             if conf >= best_conf:
                 best_text, best_conf = text, conf
         return _normalize_text(best_text), best_conf
+
+    def exact_label(self, image: np.ndarray, names) -> Optional[str]:
+        text, confidence = self._ocr_crop(image)
+        return text if confidence >= 0.85 and text in names else None
+
+    def skin_name(self, image: np.ndarray) -> Optional[str]:
+        """Skin picker ROI x=.30–.70, y=.55–.80. A hover outline alone never confirms."""
+        h, w = image.shape[:2]
+        r, g, b = image[::2, ::2].astype(np.int16).transpose(2, 0, 1)
+        blue = (b > 210) & (b - r > 75)
+        gold = (r > 215) & (g > 135) & (b < 95)
+        if blue[:len(blue)//2].mean() < 0.012:
+            return None
+        for edge in (gold[:, :w//8], gold[:, -w//8:]):
+            if edge[len(edge)//2:].mean() < 0.012:
+                return None
+        plate = image[round(h*.12):round(h*.44), round(w*.30):round(w*.725)]
+        return self.exact_label(plate, self.names)
 
     def _resolve(self, text: str, confidence: float) -> Optional[str]:
         text = _normalize_text(text)

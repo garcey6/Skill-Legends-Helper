@@ -8,6 +8,7 @@ install.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import os
 import shutil
 import subprocess
@@ -59,7 +60,10 @@ class ShortcutSpec:
 
     @property
     def desktop_path(self) -> Path:
-        return Path.home() / "Desktop" / self.name
+        path = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 0x10, None, 0, path):
+            raise OSError("无法定位 Windows 桌面")
+        return Path(path.value) / self.name
 
 
 def _pythonw() -> Path:
@@ -77,17 +81,20 @@ def build_shortcut(
     """Return the shortcut fields without touching the desktop."""
     root = Path(root)
     agent = root / "agent.py"
-    if not agent.is_file():
-        raise FileNotFoundError(f"agent.py not found: {agent}")
     icon = root / "assets" / "brand" / "app.ico"
-    if packaged_exe is not None and Path(packaged_exe).is_file():
+    if packaged_exe is not None:
+        packaged_exe = Path(packaged_exe).resolve()
+        if not packaged_exe.is_file():
+            raise FileNotFoundError(packaged_exe)
         return ShortcutSpec(
             name=name,
             target=Path(packaged_exe),
             arguments="",
             working_directory=Path(packaged_exe).parent,
-            icon=icon,
+            icon=packaged_exe,
         )
+    if not agent.is_file():
+        raise FileNotFoundError(f"agent.py not found: {agent}")
     target = Path(pythonw) if pythonw is not None else _pythonw()
     return ShortcutSpec(
         name=name,
@@ -107,7 +114,7 @@ def create_shortcut(spec: ShortcutSpec, *, desktop: Optional[Path] = None) -> Pa
     """Create the .lnk via WScript.Shell. Returns the shortcut path."""
     target = Path(desktop) / spec.name if desktop is not None else spec.desktop_path
     target.parent.mkdir(parents=True, exist_ok=True)
-    icon = install_icon(spec.icon) if spec.icon.is_file() else spec.icon
+    icon = install_icon(spec.icon) if spec.icon.suffix.lower() == ".ico" else spec.icon
     script = "\n".join(
         [
             "$ws = New-Object -ComObject WScript.Shell",
@@ -130,6 +137,7 @@ def create_shortcut(spec: ShortcutSpec, *, desktop: Optional[Path] = None) -> Pa
             "-Command",
             script,
         ],
+        creationflags=subprocess.CREATE_NO_WINDOW,
         capture_output=True,
         text=True,
         encoding="utf-8",

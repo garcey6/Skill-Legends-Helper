@@ -19,7 +19,11 @@ SAMPLES_DIR = BASE_DIR / "samples"
 SCHOOLS_PATH = DATA_DIR / "schools.json"
 HEROES_PATH = DATA_DIR / "heroes.json"
 
+THEMES = ("04", "07")
+DEFAULT_THEME = THEMES[0]
+
 DEFAULT_SETTINGS: Dict[str, Any] = {
+    "theme": DEFAULT_THEME,
     "llm": {
         "enabled": False,
         "base_url": "https://api.deepseek.com/v1",
@@ -88,11 +92,17 @@ def get_settings() -> Dict[str, Any]:
             merged[key].update(value)
         else:
             merged[key] = value
+    if merged["theme"] not in THEMES:
+        merged["theme"] = DEFAULT_THEME
     return merged
 
 
 def save_settings(data: Dict[str, Any]) -> Dict[str, Any]:
     current = get_settings()
+    if "theme" in data:
+        if data["theme"] not in THEMES:
+            raise ValueError("只支持余晖书页和杏色薄雾两种主题")
+        current["theme"] = data["theme"]
     if isinstance(data.get("llm"), dict):
         current["llm"].update(data["llm"])
     if isinstance(data.get("recognizer"), dict):

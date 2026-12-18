@@ -33,7 +33,8 @@ DEFAULT_WORK = ROOT / "build" / "release"
 RUNTIME_PATTERNS = (
     "data/heroes.json", "data/cards.json", "data/schools.json", "data/rules.json", "data/treasures.json",
     "data/art/**/*.png", "data/recognize/*.json", "data/templates/**/*.png", "data/guides/*.md",
-    "static/*.html", "static/*.css", "static/*.js", "static/*.png",
+    "static/*.html", "static/*.css", "static/*.js",
+    "static/favicon.png", "static/elf-04.png", "static/elf-07.png",
     "assets/brand/app.ico", "assets/brand/window.png",
 )
 TOP_LEVEL_FILES = ("README.md", "LICENSE", "CHANGELOG.md")
@@ -224,6 +225,8 @@ def build(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    shortcut = (root / "tools" / "desktop.vbs").read_text(encoding="utf-8")
+    (app_dir / "创建桌面快捷方式.vbs").write_text(shortcut, encoding="utf-16")
     archive = out / f"{APP_NAME}-{version}-windows-x64.zip"
     _zip_release(out, APP_NAME, archive)
     checksum = write_checksum(archive)

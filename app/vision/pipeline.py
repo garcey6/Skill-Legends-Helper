@@ -15,6 +15,18 @@ from .chroma import chroma
 from .runes import rune_feature
 
 
+def book_runs(icons, sat_th, min_width, narrow_width, expected):
+    """A pale book can lose both edges. Accept a narrower run only on a complete grid."""
+    runs = segment_runs(icons, (0, 1, 0, 1), sat_th=sat_th, min_width=min_width)
+    if len(runs) == expected - 1 and expected > 2:
+        retry = segment_runs(icons, (0, 1, 0, 1), sat_th=sat_th, min_width=narrow_width)
+        if len(retry) == expected:
+            spacing = np.diff([r["cx"] for r in retry])
+            if np.max(abs(spacing - np.median(spacing))) < np.median(spacing) * 0.15:
+                return retry
+    return runs
+
+
 def recognize_rois(
     icons: np.ndarray,
     nameplates: np.ndarray,
@@ -35,12 +47,9 @@ def recognize_rois(
     # beside the eight books.  Keep the minimum width tied to the expected
     # book width, not just the raw pixel floor.
     run_width_floor = max(8, int(0.60 * base_run_w * client_w / reference_width))
-    runs = segment_runs(
-        icons,
-        (0.0, 1.0, 0.0, 1.0),
-        sat_th=int(layout.get("sat_th", 40)),
-        min_width=max(run_width_floor, int(float(layout.get("min_run_w", 20)) * client_w / reference_width)),
-    )
+    min_width = int(float(layout.get("min_run_w", 20)) * client_w / reference_width)
+    runs = book_runs(icons, int(layout.get("sat_th", 40)), max(run_width_floor, min_width),
+                     max(4, min_width), expected)
     scale = 1.0
     if runs:
         width = float(np.median([r["w"] for r in runs]))

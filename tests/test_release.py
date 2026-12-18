@@ -41,6 +41,9 @@ class ReleaseFilesTest(unittest.TestCase):
             "data/learned_heroes.json",
             "data/private.log",
             "static/index.html",
+            "static/elf-04.png",
+            "static/elf-07.png",
+            "static/elf-01.png",
             "assets/brand/app.ico",
             "assets/brand/window.png",
             "assets/brand/source.png",
@@ -70,6 +73,9 @@ class ReleaseFilesTest(unittest.TestCase):
         self.assertIn("data/art/hero.png", names)
         self.assertIn("data/guides/demo.md", names)
         self.assertIn("static/index.html", names)
+        self.assertIn("static/elf-04.png", names)
+        self.assertIn("static/elf-07.png", names)
+        self.assertNotIn("static/elf-01.png", names)
         self.assertIn("assets/brand/app.ico", names)
         self.assertIn("assets/brand/window.png", names)
         self.assertIn("docs/ART_ASSETS.md", names)

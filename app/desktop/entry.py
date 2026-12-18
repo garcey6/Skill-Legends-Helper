@@ -7,22 +7,35 @@ import os
 import sys
 import traceback
 
-from ..overlay import capture
-from .controller import Agent
 
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
 
-def acquire_single_instance():
-    """Named mutex so a second double-click cannot steal the hotkeys."""
-    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
-    kernel32.CreateMutexW.restype = ctypes.c_void_p
-    handle = kernel32.CreateMutexW(None, False, "Local\\XuanJiAssistantOverlay")
+kernel32.CreateEventW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_wchar_p]
+kernel32.CreateEventW.restype = ctypes.c_void_p
+kernel32.SetEvent.argtypes = [ctypes.c_void_p]
+kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+
+
+def acquire_single_instance(name=r"Local\XuanJiAssistantWake"):
+    """One auto-reset event guards the instance and queues a show request."""
+    ctypes.set_last_error(0)
+    handle = kernel32.CreateEventW(None, False, False, name)
     if not handle:
-        return None
-    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
-        return None
-    return handle
+        raise ctypes.WinError(ctypes.get_last_error())
+    if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
+        return handle
+    try:
+        if not kernel32.SetEvent(handle):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel32.CloseHandle(handle)
+    return None
+
+
+def wake_requested(handle):
+    return kernel32.WaitForSingleObject(handle, 0) == 0
 
 
 def ensure_std_streams() -> None:
@@ -42,7 +55,6 @@ def set_app_user_model_id(app_id: str = "XuanJi.Helper") -> None:
 
 def main(argv=None) -> int:
     ensure_std_streams()
-    capture.enable_dpi_awareness()
     set_app_user_model_id()
     parser = argparse.ArgumentParser(description="选技大乱斗 · 浮窗助手")
     parser.add_argument("--capture-key", default="Alt+C", help="识别快捷键，默认 Alt+C")
@@ -61,16 +73,20 @@ def main(argv=None) -> int:
     if not (0.5 <= args.alpha <= 1.0):
         print("--alpha 必须在 0.5~1.0 之间")
         return 2
-    instance = acquire_single_instance()
-    if instance is None:
-        print("浮窗助手已经在运行了（或单实例锁不可用）。", flush=True)
-        print("请使用屏幕上的浮窗，或先在旧控制台按 Ctrl+Alt+Q / 关闭控制台。", flush=True)
-        return 0
     try:
-        agent = Agent(args)
+        instance = acquire_single_instance()
+        if instance is None:
+            return 0
+        try:
+            from ..overlay import capture
+            from .controller import Agent
+
+            capture.enable_dpi_awareness()
+            Agent(args, wake_requested=lambda: wake_requested(instance)).run()
+        finally:
+            kernel32.CloseHandle(instance)
     except Exception as exc:
-        print("浮窗启动失败：%s" % exc)
         traceback.print_exc()
+        ctypes.windll.user32.MessageBoxW(None, f"助手启动或运行失败，请检查文件是否完整。\n{exc}", "选技大乱斗助手", 16)
         return 1
-    agent.run()
     return 0

@@ -65,6 +65,12 @@ async function init() {
     state.heroMap = new Map(catalog.heroes.map((h) => [h.name, h]));
     state.status = status;
     updateStatus(status);
+    showRoster();
+    $("#btnSample").hidden = !status.sample;
+    if (status.desktop) {
+      $("#signalText").textContent = "浮窗已连接";
+      followDesktop();
+    }
     const params = new URLSearchParams(window.location.search);
     if (params.get("open") === "guides") {
       await openGuides();
@@ -76,10 +82,29 @@ async function init() {
   }
 }
 
+function applyTheme(theme) {
+  document.body.dataset.theme = theme;
+  $("#theme").value = theme;
+}
+
+async function changeTheme() {
+  const picker = $("#theme");
+  picker.disabled = true;
+  try {
+    const data = await api("/api/settings", { method: "POST", body: {theme: picker.value} });
+    applyTheme(data.theme);
+  } catch (err) {
+    picker.value = document.body.dataset.theme;
+    toast(err.message, true);
+  } finally {
+    picker.disabled = false;
+  }
+}
+
 function updateStatus(status) {
+  applyTheme(status.theme);
   state.status = status;
   $("#statGuides").textContent = status.guides;
-  $("#statHeroes").textContent = status.portraits + "/" + status.heroes;
   if (status.guides) $("#statGuides").title = "已收录 " + status.heroes + " 位英雄，其中 " + status.portraits + " 位有头像模板";
   $("#footerVersion").textContent = "v" + status.version;
 }
@@ -88,6 +113,106 @@ async function refreshStatus() {
   try {
     updateStatus(await api("/api/status"));
   } catch (e) { /* silent */ }
+}
+
+let rosterPage = 0;
+function showRoster() {
+  const search = $("#quickSearch").value.trim();
+  const heroes = state.catalog.heroes.filter(h => (h.name + h.role).includes(search));
+  const start = rosterPage * 8;
+  const visible = heroes.slice(start, start + 8);
+  $("#roster").innerHTML = visible.map(hero =>
+    '<button class="roster-hero"><img alt="" src="' + escapeHtml(portraitUrl(hero.art || hero.portrait)) +
+    '"><strong>' + escapeHtml(hero.name) + '</strong></button>'
+  ).join("") || "<p>未找到匹配的英雄</p>";
+  $$(".roster-hero").forEach((btn, i) => btn.onclick = () => focusHero(visible[i]));
+  $("#prevHeroes").disabled = !rosterPage;
+  $("#nextHeroes").disabled = start + 8 >= heroes.length;
+  $("#pageNumber").textContent = heroes.length ? (rosterPage + 1) + " / " + Math.ceil(heroes.length / 8) : "0 / 0";
+}
+
+function closeFocus() {
+  state.focusName = null;
+  $("#focus").hidden = true;
+  document.body.classList.remove("reading");
+}
+
+function rows(title, items) {
+  if (!items.length) return "";
+  return '<section class="guide-group"><h3>' + title + "</h3>" + items.map(([key, value, icon]) =>
+    '<div class="guide-line">' + (key ? "<b>" + (icon ? '<img alt="" src="' + escapeHtml(portraitUrl(icon)) + '">' : "") +
+    escapeHtml(key) + "</b>" : "") + "<span>" + escapeHtml(value) + "</span></div>").join("") + "</section>";
+}
+
+async function focusHero(card, treasures = []) {
+  const name = card.name;
+  state.focusName = name;
+  document.body.classList.add("reading");
+  $("#focus").hidden = false;
+  $("#backToDraft").textContent = state.lastResult ? "‹ 切换英雄" : "‹ 返回首页";
+  $("#heroGuide").textContent = "正在读取" + name + "的攻略…";
+  window.scrollTo(0, 0);
+  try {
+    const [data, detail] = await Promise.all([
+      api("/api/guide?hero=" + encodeURIComponent(name)),
+      card.build ? null : api("/api/hero?name=" + encodeURIComponent(name)),
+    ]);
+    if (name !== state.focusName) return;
+    if (detail) card = detail.hero;
+    const guide = data.content.replace(/^---[\s\S]*?---\s*/, "");
+    const section = (title) => guide.split(/^## /m).find(s => s.startsWith(title))?.split("\n").slice(1)
+      .map(s => s.replace(/^[-*] /, "").trim()).filter(Boolean) || [];
+    const steps = card.build ? card.build.steps.filter(s => !/^主路线|^副路线/.test(s)) : section("开局抓牌");
+    const route = card.build ? card.build.schools : card.schools.map(s => s.name);
+    const risks = card.risks || section("常见失误");
+    const portrait = escapeHtml(portraitUrl(card.art || card.portrait));
+    $("#heroGuide").innerHTML =
+      '<header class="focus-banner">' + (portrait ? '<img src="' + portrait + '" alt="">' : "") +
+      '<div><div class="route">' + escapeHtml(route.join(" / ") || card.role) + '</div><h2>' + escapeHtml(name) +
+      '</h2><p>' + escapeHtml(card.summary || section("一句话结论")[0] || "") + '</p></div></header>' +
+      rows("第一阶段宝物", treasures) +
+      '<div class="guide-columns"><div>' +
+      rows("开局与抓牌", steps.map(s => ["", s])) +
+      rows("英雄机制", [["天赋", card.talent, card.talent_icon], ["大招", card.ultimate, card.ultimate_icon]]) +
+      rows("注意事项", risks.map(s => ["", s])) + '</div><div>' +
+      rows("核心卡", (card.core_cards || []).map(c => [c.name, c.desc])) +
+      (guide ? '<details class="guide-group"><summary>查看完整攻略</summary><pre>' + escapeHtml(guide) + '</pre></details>' : "") +
+      '</div></div>';
+  } catch (err) {
+    if (name === state.focusName) $("#heroGuide").textContent = err.message;
+  }
+}
+
+async function followDesktop() {
+  try {
+    const {view, unchanged, theme} = await api("/api/live?revision=" + (state.revision || ""));
+    if (!$("#theme").disabled && theme !== document.body.dataset.theme) applyTheme(theme);
+    if (state.draft || unchanged || document.hidden) return;
+    if (view) {
+      state.revision = view.revision;
+      closeFocus();
+      renderResult(view.result);
+      if (view.selected) focusHero(view.selected, view.treasures);
+    } else if (state.revision) {
+      state.revision = null;
+      resetPage();
+    }
+  } catch {
+    $("#signalText").textContent = "等待浮窗连接";
+  } finally {
+    setTimeout(followDesktop, 1200);
+  }
+}
+
+function resetPage() {
+  closeFocus();
+  clearTimeout(state.autoRecommendTimer);
+  state.draft = state.lastResult = null;
+  document.body.classList.remove("live-only");
+  document.body.classList.add("welcome");
+  $("#draftPanel").hidden = $("#previewWrap").hidden = $("#resultContent").hidden = true;
+  $("#emptyState").hidden = $("#dropzone").hidden = false;
+  window.scrollTo(0, 0);
 }
 
 // ----------------------------------------------------------------- upload
@@ -123,12 +248,18 @@ function bindEvents() {
     }
   });
 
+  $("#btnHome").onclick = resetPage;
+  $("#backToDraft").onclick = closeFocus;
+  $("#quickSearch").oninput = () => { rosterPage = 0; showRoster(); };
+  $("#prevHeroes").onclick = () => { rosterPage--; showRoster(); };
+  $("#nextHeroes").onclick = () => { rosterPage++; showRoster(); };
   $("#btnReplace").addEventListener("click", () => input.click());
   $("#btnResetDraft").addEventListener("click", () => {
     if (state.draft) applyDraft(state.draft, true);
   });
   $("#btnAnalyze").addEventListener("click", () => generate());
   $("#btnGuides").addEventListener("click", openGuides);
+  $("#theme").addEventListener("change", changeTheme);
   $("#btnSettings").addEventListener("click", openSettings);
 
   $$("[data-close]").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
@@ -196,19 +327,24 @@ async function loadSample() {
 
 // ------------------------------------------------------------------ draft
 function applyDraft(data, keepPosition = false) {
+  closeFocus();
+  document.body.classList.remove("welcome", "live-only");
+  state.lastResult = null;
   state.draft = data;
   state.selectedHeroes = data.heroes.map((h) => h.name || "");
   state.enabled = data.schools.enabled.map((s) => s.id);
   state.banned = data.schools.banned.map((s) => s.id);
+  $(".preview-bar span").textContent = data.diagnostics?.method === "books" ? "对局截图" : "识别标注";
   $("#previewImg").src = data.image.preview;
   $("#previewWrap").hidden = false;
   $("#dropzone").hidden = true;
   $("#draftPanel").hidden = false;
   renderDraft();
+  if (keepPosition) generate(true);
   if (!keepPosition) {
-    const ready = state.selectedHeroes.filter(Boolean).length === 3 && state.enabled.length === 8;
+    const ready = state.selectedHeroes.length > 0 && state.selectedHeroes.every(Boolean) && state.enabled.length === 8;
     if (ready) {
-      setTimeout(() => { generate(true); }, 150);
+      generate(true);
     } else {
       clearLoading();
       $("#emptyState").hidden = false;
@@ -224,7 +360,7 @@ function renderDraft() {
   const en = $("#enabledCount"); const bn = $("#bannedCount");
   en.textContent = state.enabled.length;
   bn.textContent = state.banned.length;
-  const valid = state.enabled.length === 8 && state.banned.length === 5 && state.selectedHeroes.filter(Boolean).length === 3;
+  const valid = state.enabled.length === 8 && state.banned.length === 5 && state.selectedHeroes.length > 0 && state.selectedHeroes.every(Boolean);
   $("#btnAnalyze").disabled = !valid;
   const warn = $("#draftWarn");
   const messages = [];
@@ -234,7 +370,7 @@ function renderDraft() {
   if (state.draft && state.draft.warnings && state.draft.warnings.length) {
     messages.unshift(...state.draft.warnings);
   }
-  if (state.selectedHeroes.filter(Boolean).length < 3) messages.push("请为每个位置选择英雄。");
+  if (!state.selectedHeroes.every(Boolean)) messages.push("请为每个位置选择英雄。");
   if (messages.length) {
     warn.textContent = messages.join("  ");
     warn.hidden = false;
@@ -247,7 +383,7 @@ function renderHeroes() {
   const row = $("#heroRow");
   row.innerHTML = "";
   const heroes = state.draft ? state.draft.heroes : [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < heroes.length; i++) {
     const hero = heroes[i] || { name: "", portrait: "", confidence: 0 };
     const selected = state.selectedHeroes[i] || "";
     const card = document.createElement("div");
@@ -287,9 +423,11 @@ async function onHeroChange(slot, value) {
     }
   }
   state.selectedHeroes[slot] = value;
-  if (state.draft && state.draft.heroes[slot]) state.draft.heroes[slot].name = value;
+  $("#resultContent").hidden = true;
+  clearTimeout(state.autoRecommendTimer);
+  state.request = state.lastResult = null;
   renderDraft();
-  const ready = state.selectedHeroes.filter(Boolean).length === 3 && state.enabled.length === 8 && state.banned.length === 5;
+  const ready = state.selectedHeroes.length > 0 && state.selectedHeroes.every(Boolean) && state.enabled.length === 8 && state.banned.length === 5;
   if (ready && value) {
     clearTimeout(state.autoRecommendTimer);
     state.autoRecommendTimer = setTimeout(() => generate(true), 350);
@@ -333,6 +471,9 @@ function schoolChip(id, isEnabled) {
 }
 
 function toggleSchool(id) {
+  $("#resultContent").hidden = true;
+  clearTimeout(state.autoRecommendTimer);
+  state.request = state.lastResult = null;
   if (state.enabled.includes(id)) {
     state.enabled = state.enabled.filter((x) => x !== id);
     state.banned.push(id);
@@ -347,13 +488,16 @@ function toggleSchool(id) {
 
 // --------------------------------------------------------------- recommend
 async function generate(silent = false) {
+  const draft = state.draft;
+  const request = Symbol();
+  state.request = request;
   if (!silent) setLoading("正在检索攻略并评分…");
   try {
     const result = await api("/api/recommend", {
       method: "POST",
       body: { heroes: selectedNames(), enabled: state.enabled, banned: state.banned },
     });
-    renderResult(result, { scroll: !silent });
+    if (state.draft === draft && state.request === request) renderResult(result, { scroll: !silent });
   } catch (err) {
     clearLoading();
     $("#emptyState").hidden = false;
@@ -362,7 +506,19 @@ async function generate(silent = false) {
 }
 
 function renderResult(result, options = {}) {
+  document.body.classList.remove("welcome");
+  document.body.classList.toggle("live-only", !state.draft);
   state.lastResult = result;
+  const choices = $("#choices");
+  choices.replaceChildren();
+  for (const hero of result.recommendations) {
+    const button = document.createElement("button");
+    button.className = "pick";
+    button.innerHTML = '<img alt="" src="' + escapeHtml(portraitUrl(hero.art || hero.portrait)) +
+      '"><span>' + escapeHtml(hero.name) + '<small>我选了这位</small></span>';
+    button.onclick = () => focusHero(hero);
+    choices.appendChild(button);
+  }
   clearLoading();
   $("#emptyState").hidden = true;
   $("#resultContent").hidden = false;
@@ -388,7 +544,7 @@ function renderResult(result, options = {}) {
           (mainSchools ? " · 路线 " + escapeHtml(mainSchools) : "") +
         "</div>" +
       "</div>" +
-      '<div class="score-badge"><b>' + escapeHtml(top.score) + "</b><span>RECOMMEND</span></div>" +
+      '<div class="score-badge"><b>' + escapeHtml(top.score) + "</b><span>推荐分</span></div>" +
     "</div>" +
     '<p class="verdict-text">' + escapeHtml(result.verdict) + "</p>" +
     '<div class="verdict-tags">' +
@@ -465,13 +621,13 @@ function buildCard(card, index) {
       '<div class="rec-name">' +
         "<h3>" + escapeHtml(card.name) +
           '<span class="tag">' + (card.tier === "?" ? "未定级" : escapeHtml(card.tier) + " 级") + "</span>" +
-          (index === 0 ? '<span class="tag" style="color:#f2d18c;border-color:rgba(231,189,97,.3);background:rgba(231,189,97,.08)">首选</span>' : "") +
+          (index === 0 ? '<span class="tag first">首选</span>' : "") +
         "</h3>" +
         "<p>" + escapeHtml(card.role || "") + " · " + (card.has_guide ? "有攻略" : "暂无攻略") + skillIcons + "</p>" +
       "</div>" +
       '<div class="rec-score"><b>' + escapeHtml(card.score) + "</b><span>" + escapeHtml(CONFIDENCE_TEXT[card.confidence] || "备选") + "</span></div>" +
     "</div>" +
-    '<div class="meters">' +
+    '<button class="btn ghost small select-card">查看个人攻略</button><details><summary>评分与构筑详情</summary><div class="meters">' +
       meter(card.power == null ? "默认基础分" : "基础强度", b.base) + meter("流派契合", b.synergy) +
       meter("本局环境", b.environment) + meter("版本数据", b.meta) +
     "</div>" +
@@ -479,7 +635,8 @@ function buildCard(card, index) {
     (corePlan ? '<div class="plan-box"><div class="build-title">核心卡 · 优先围绕主系抓取</div><div class="plan-cards">' + corePlan + "</div></div>" : "") +
     (steps ? '<div class="build-box"><div class="build-title">开局路线</div><ol class="build-steps">' + steps + "</ol></div>" : "") +
     (risks ? '<div class="risk-row"><span class="risk-label">注意</span><span class="risk-text">' + risks + "</span></div>" : "") +
-    (evidence ? '<details class="evidence"><summary>攻略依据（' + (card.evidence || []).length + " 段）</summary><div class=\"evidence-list\">" + evidence + "</div></details>" : "");
+    (evidence ? '<details class="evidence"><summary>攻略依据（' + (card.evidence || []).length + " 段）</summary><div class=\"evidence-list\">" + evidence + "</div></details>" : "") + "</details>";
+  $(".select-card", el).onclick = () => focusHero(card);
   return el;
 }
 

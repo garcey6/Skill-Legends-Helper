@@ -12,7 +12,7 @@ from typing import Any, Dict
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .. import __version__
-from ..config import ART_DIR, DATA_DIR, STATIC_DIR, SAMPLES_DIR, TEMPLATE_DIR, get_settings, load_json, save_settings, user_dir
+from ..config import ART_DIR, DATA_DIR, STATIC_DIR, SAMPLES_DIR, TEMPLATE_DIR, get_settings, load_json, user_dir
 from ..kb.guides import coverage
 from ..llm import generate_comment
 from ..vision import imageops
@@ -97,8 +97,13 @@ class Handler(BaseHTTPRequestHandler):
                 rel = unquote(path[len("/data/art/"):])
                 return self._serve_file(ART_DIR / rel)
             runtime = self.server.runtime
+            if path == "/api/live":
+                view = runtime.live_view
+                if view and [view["revision"]] == parse_qs(parsed.query).get("revision"):
+                    return self._json({"ok": True, "unchanged": True, "theme": runtime.theme})
+                return self._json({"ok": True, "view": view, "theme": runtime.theme})
             if path == "/api/status":
-                return self._json(catalog.status(runtime))
+                return self._json({**catalog.status(runtime), "desktop": bool(self.server.overlay_trigger)})
             if path == "/api/art-check":
                 return self._json(catalog.art_check())
             if path == "/api/catalog":
@@ -173,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
         llm["api_key"] = ""
         llm["api_key_masked"] = _mask_key(settings.get("llm", {}).get("api_key", ""))
         llm["api_key_set"] = bool(settings.get("llm", {}).get("api_key"))
-        self._json({"ok": True, "llm": llm})
+        self._json({"ok": True, "llm": llm, "theme": settings["theme"]})
 
     # ------------------------------------------------------------------ POST
     def do_POST(self) -> None:
@@ -216,12 +221,11 @@ class Handler(BaseHTTPRequestHandler):
         data_url = body.get("image") or ""
         if not data_url:
             raise ValueError("缺少图片数据")
-        rec = self.server.runtime.recognizer
         raw = imageops.decode_data_url(data_url)
         image = imageops.open_image(raw)
         if image.width < 640 or image.height < 360:
             raise ValueError("图片分辨率过低，请上传完整游戏截图")
-        result = rec.analyze(image, debug=bool(body.get("debug")))
+        result = self.server.runtime.analyze(image, debug=bool(body.get("debug")))
         result["ok"] = True
         self._json(result)
 
@@ -275,10 +279,14 @@ class Handler(BaseHTTPRequestHandler):
             payload["api_key"] = str(llm["api_key"]).strip()
         if llm.get("clear_api_key"):
             payload["api_key"] = ""
-        settings = save_settings({"llm": payload})
+        changes = {"llm": payload}
+        if "theme" in body:
+            changes["theme"] = body["theme"]
+        settings = self.server.runtime.save_settings(changes)
         self._json(
             {
                 "ok": True,
+                "theme": settings["theme"],
                 "llm": {
                     "enabled": settings["llm"].get("enabled"),
                     "base_url": settings["llm"].get("base_url"),

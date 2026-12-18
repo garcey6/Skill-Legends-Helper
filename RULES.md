@@ -3,6 +3,10 @@
 > 开发流程与工程规范。产品硬约束、八荣八耻与仓库命令保留在 [AGENTS](AGENTS.md)，本文只写
 > 怎么开发、怎么验证、怎么更新文档，避免两份文件各写一遍后互相漂移。
 
+## 2026-12-18 桌面启动
+
+变更启动入口时验证隐藏后再次打开、连续启动保持单实例，以及快捷方式在含中文和空格路径下的目标与工作目录。
+
 ## 1. 一次只交付一个能力闭环
 
 “一次只开发一个模块、禁止一次生成整个项目”方向正确，但本仓库的边界是按**识别能力**切的，
@@ -110,3 +114,9 @@ python tools/run_accuracy.py --meta samples/validation/holdout/meta.json --stric
 ## 9. 宝物校验
 
 新增宝物需核全所有可出现阶段，按截图标题和阶段标识录入 `data/source/treasures.csv`，不得按文件顺序推断阶段。运行 `python tools/build_treasures.py` 和 `python -m pytest tests/test_treasures.py tests/test_api.py -q`。同名同阶段出现不同效果时先回查原图。
+
+## 开局跟随验收
+
+主题变更执行 `python -m pytest -q tests/test_themes.py tests/test_release.py tests/test_api.py`，用 1、3、5 名英雄核对按钮和插画位置，检查切换与重启后的主题。
+
+修改选人跟随时，运行 `python -m pytest -q tests/test_confirmed_hero.py tests/test_hero_focus.py`。回放依次核对候选、悬停、非首选英雄确认、宝物候选和收起后的个人攻略。区分真实录屏、模拟名牌与游戏实测，分开报告三选一和四选一。原始录屏和导出的个人画面不入库。

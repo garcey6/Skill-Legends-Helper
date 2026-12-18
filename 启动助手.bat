@@ -31,10 +31,6 @@ pause
 exit /b 1
 
 :launch
-echo.
-echo Starting HUD...
-echo Use the Settings / Guide Library button in the HUD.
-echo Hotkeys are shown in the console.
-"%PYTHON_EXE%" %PYTHON_ARGS% agent.py --port 8777
-if not defined XUANJI_NO_PAUSE pause
+"%PYTHON_EXE%" %PYTHON_ARGS% -c "import pathlib,sys,subprocess; subprocess.Popen([str(pathlib.Path(sys.executable).with_name('pythonw.exe')), 'agent.py', '--port', '8777'])"
+if errorlevel 1 "%PYTHON_EXE%" %PYTHON_ARGS% agent.py --port 8777
 endlocal

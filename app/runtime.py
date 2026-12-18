@@ -3,6 +3,13 @@ from __future__ import annotations
 
 from threading import Lock
 
+import numpy as np
+
+from . import config
+from .recognition import load_assets
+from .vision.imageops import image_to_data_url
+from .vision.pipeline import recognize_rois
+
 from .kb.guides import Guide, save_guide
 from .kb.recommend import Advisor
 from .vision.recognizer import Recognizer
@@ -12,7 +19,50 @@ class Runtime:
     def __init__(self) -> None:
         self.advisor = Advisor()
         self.recognizer = Recognizer()
+        self.live_view = None
+        self.theme = config.get_settings()["theme"]
+        self._assets = None
         self._write_lock = Lock()
+
+    def save_settings(self, changes: dict) -> dict:
+        with self._write_lock:
+            settings = config.save_settings(changes)
+            self.theme = settings["theme"]
+            return settings
+
+    def analyze(self, image, debug=False):
+        """Fall back to live nameplates and books on screenshots without the expanded panel."""
+        result = self.recognizer.analyze(image, debug=debug)
+        if result["diagnostics"]["panel_found"]:
+            return result
+        if self._assets is None:
+            self._assets = load_assets(advisor=self.advisor)
+        assets = self._assets
+        layout = assets["layout"]
+        bundle = assets["cache"].for_width(image.width)
+
+        def crop(key):
+            x, right, y, bottom = layout["rois"][key]
+            return np.asarray(image.crop((round(x*image.width), round(y*image.height),
+                                          round(right*image.width), round(bottom*image.height))).convert("RGB"))
+
+        live = recognize_rois(crop("icons"), crop("nameplates"), image.size, layout,
+                              bundle.school_matcher, bundle.glyph_matcher, bundle.ocr_matcher)
+        candidates = live["heroes"]["candidates"]
+        if live["schools"]["status"] != "ok" or not any(c["name"] for c in candidates):
+            return result
+
+        result["heroes"] = [dict(slot=i, name=c["name"], confidence=c["score"], portrait="")
+                            for i, c in enumerate(candidates)]
+        result["schools"] = {
+            key: [self.advisor.school_by_id[assets["school_by_name"][name]] for name in live["schools"][key]]
+            for key in ("enabled", "banned")
+        }
+        result["diagnostics"].update(matched_heroes=sum(bool(c["name"]) for c in candidates),
+                                     schools=13, nameplates=len(candidates), method="books")
+        result["image"]["preview"] = image_to_data_url(image.convert("RGB"), "JPEG", max_width=1400, quality=86)
+        result["warnings"] = live["warnings"]
+        return result
 
     def save_guide(self, name: str, content: str) -> Guide:
         with self._write_lock:

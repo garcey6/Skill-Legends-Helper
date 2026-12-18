@@ -10,8 +10,7 @@ import numpy as np
 
 from .frame import FrameSource, SourceState
 from .stability import diff_ratio_masked, drop_cursor_frames, is_still, median_stack
-from ..vision.blobs import segment_runs
-from ..vision.pipeline import recognize_rois
+from ..vision.pipeline import book_runs, recognize_rois
 
 
 CaptureItem = Tuple[SourceState, np.ndarray, np.ndarray, Dict[str, Any], float]
@@ -63,6 +62,11 @@ class LiveSampler:
         self._last_names: Optional[np.ndarray] = None
         self._state = "IDLE"
         self._last_state_report = ""
+        self._follow_until = 0.0
+        self._picked = None
+        self._pending = None
+        self._seen_treasures = False
+        self.treasure_names = set()
 
     def start(self) -> None:
         if self._capture_thread and self._capture_thread.is_alive():
@@ -132,12 +136,9 @@ class LiveSampler:
         # Cheap probe: stride 2, no PIL resize.  Stride 4 loses narrow runs at
         # 900-1280px client widths, so keep 2 and accept ~1ms extra.
         small = icons[::2, ::2]
-        return segment_runs(
-            small,
-            (0.0, 1.0, 0.0, 1.0),
-            sat_th=int(self.layout.get("sat_th", 40)),
-            min_width=max(2, int(float(self.layout.get("min_run_w", 20)) * client_w / self._reference_width() / 2)),
-        )
+        width = max(2, int(float(self.layout.get("min_run_w", 20)) * client_w / self._reference_width() / 2))
+        return book_runs(small, int(self.layout.get("sat_th", 40)), width, max(2, width // 2),
+                         int(self.layout.get("expected_enabled", 8)))
 
     def _mask_rects(self, client_w: int, client_h: int, roi: Tuple) -> list:
         if self.mask_provider is None:
@@ -159,7 +160,80 @@ class LiveSampler:
         masks = self._mask_rects(client_w, client_h, icons_roi)
         return diff_ratio_masked(icons_image, self._last_icons, masks) < 0.008
 
+    def _grab_uncovered(self, state, roi):
+        hidden = self.before_capture and self._mask_rects(state.client_w, state.client_h, roi)
+        if hidden:
+            self.before_capture()
+        try:
+            return self.source.grab(roi)
+        finally:
+            if hidden and self.after_capture:
+                self.after_capture()
+
+    def _finish_treasures(self):
+        self._follow_until = 0.0
+        self._seen_treasures = False
+        self._emit("TREASURES", {"hero": self._picked, "names": []}, force=True)
+
+    def _follow_choice(self, state: SourceState) -> bool:
+        """Read the phase before reusing a cached book strip shared by all three screens."""
+        ocr = self.ocr_matcher
+        if time.monotonic() > self._follow_until:
+            if self._seen_treasures:
+                self._finish_treasures()
+            return False
+        if not state.foreground or ocr is None:
+            self._pending = None
+            return False
+        banner = self.source.grab((.45, .518, .035, .089))
+        if banner is None:
+            return False
+        phase = ocr.exact_label(banner.image, ("英雄选择", "皮肤选择", "宝物选择"))
+        if phase == "英雄选择":
+            self._pending = None
+            if self._picked:
+                self._clear_round()
+            return False
+        if phase not in ("皮肤选择", "宝物选择"):
+            self._pending = None
+            return False
+
+        skin = phase == "皮肤选择"
+        own_plate = (.022, .097, .067, .117)
+        if not self._picked:
+            roi = (.30, .70, .55, .80) if skin else own_plate
+            frame = self._grab_uncovered(state, roi)
+            name = None
+            if frame is not None:
+                name = ocr.skin_name(frame.image) if skin else ocr.exact_label(frame.image, ocr.names)
+            if name and name == self._pending:
+                self._picked = name
+                self._emit("SELECTED", {"hero": name}, force=True)
+            self._pending = name
+        elif not skin and self._seen_treasures:
+            # Own name returns in the upper left when the offer closes.
+            frame = self.source.grab(own_plate)
+            if frame is not None and ocr.exact_label(frame.image, ocr.names) == self._picked:
+                self._finish_treasures()
+        elif not skin and self.treasure_names:
+            row = self._grab_uncovered(state, tuple(self.layout["rois"]["nameplates"]))
+            if row is None:
+                return True
+            plates = ocr.detect_plates(row.image, state.client_w)
+            actions = {"特权解锁", "随机"}
+            labels = self.treasure_names | actions
+            names = [ocr.exact_label(row.image[y:bottom, x:right], labels)
+                     for x, y, right, bottom in plates]
+            names = [name for name in names if name not in actions]
+            if len(names) in (3, 4) and all(names) and len(set(names)) == len(names):
+                self._seen_treasures = True
+                self._emit("TREASURES", {"hero": self._picked, "names": names}, force=True)
+        return True
+
     def _clear_round(self) -> None:
+        self._picked = self._pending = None
+        self._follow_until = 0.0
+        self._seen_treasures = False
         self._last_fingerprint = ""
         self._last_icons = None
         self._last_names = None
@@ -185,6 +259,9 @@ class LiveSampler:
             grab_ms = (time.perf_counter() - started) * 1000.0
             client_w = state.client_w or icons_frame.image.shape[1]
             self._select_assets(client_w)
+            if self._follow_choice(state):
+                self._stop.wait(0.75 if self._seen_treasures else self.interval)
+                continue
             runs = self._probe_runs(icons_frame.image, client_w)
             if len(runs) != int(self.layout.get("expected_enabled", 8)):
                 # Keep the last accepted round.  Menu fades or one animated
@@ -332,7 +409,10 @@ class LiveSampler:
                 self._last_names = name_stack.copy()
                 self._force.clear()
                 self._state = "READY"
-                if changed:
+                if changed and any(c.get("name") for c in result["heroes"].get("candidates", [])):
+                    self._picked = self._pending = None
+                    self._seen_treasures = False
+                    self._follow_until = time.monotonic() + 50
                     self._emit("READY", result, force=True)
                 else:
                     # Update only the state machine; do not re-push a result

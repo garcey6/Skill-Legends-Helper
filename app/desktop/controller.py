@@ -260,7 +260,7 @@ class Agent:
         actual = (self.capture_key, self.toggle_key, self.quit_key, self.debug_key)
         if requested != actual:
             print(" （%s 被其他程序占用，已自动换键；可在 bat 里改回）" % ", ".join(requested), flush=True)
-        print(" 浮窗常驻，可按住卡片任意位置拖动；%s 负责隐藏。" % self.toggle_key, flush=True)
+        print(" 浮窗常驻，可按住标题栏空白处拖动；%s 负责隐藏。" % self.toggle_key, flush=True)
         print(" 游戏建议使用「无边框窗口」模式；独占全屏无法显示浮窗。", flush=True)
         print("=" * 58, flush=True)
         self.start_server()
@@ -445,6 +445,9 @@ class Agent:
         self._select_hero("back")
 
     def _select_hero(self, name, confirmed=False):
+        if name in ("toggle", "quit"):
+            self.dispatch(name)
+            return
         if name == "theme":
             self.runtime.save_settings({"theme": "07" if self.theme == "04" else "04"})
             self._sync_theme()
@@ -502,7 +505,9 @@ class Agent:
         if state == "IDLE":
             self._draft = self._selected = self._live_last_image = None
             self.runtime.live_view = None
-            self.hud.last_source = None
+            # The visible ready card still owns the toolbar hit regions.
+            if not self.hud.visible:
+                self.hud.last_source = None
         elif getattr(self, "_selected", None) and (state != "READY" or not result):
             return
         now = time.monotonic()

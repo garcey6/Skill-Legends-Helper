@@ -64,7 +64,7 @@ def main(argv=None) -> int:
     parser.add_argument("--debug", action="store_true", help="启动时开启调试浮层")
     parser.add_argument("--port", type=int, default=8777, help="网页控制台端口，默认 8777")
     parser.add_argument("--alpha", type=float, default=0.97, help="浮窗不透明度")
-    parser.add_argument("--hud-scale", type=float, default=0.0, help="浮窗缩放；0 表示按屏幕宽度自动")
+    parser.add_argument("--hud-scale", type=float, default=0.0, help="浮窗缩放；0 表示默认 620 像素宽")
     parser.add_argument("--no-server", action="store_true", help="不启动网页控制台")
     parser.add_argument("--no-ready", action="store_true", help="启动时不显示提示卡")
     parser.add_argument("--no-auto", action="store_true", help="关闭自动识别（只保留手动识别键）")

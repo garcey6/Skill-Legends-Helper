@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from . import capture
 
 WIDTH = 620
+BAR_H = 40
 HEIGHT = 560
 HEADER_H = 132
 SECTION_H = 174
@@ -174,25 +175,47 @@ def _button(image, rect, label, action, primary=False):
     image.info["actions"].insert(0, (*rect, action))
 
 
-def _page(theme, height, title, subtitle, card=None):
+@lru_cache(maxsize=1)
+def _brand():
+    with Image.open(BASE_DIR / "assets" / "brand" / "window.png") as icon:
+        return icon.convert("RGBA").resize((22, 22), Image.LANCZOS)
+
+
+def _toolbar(image, draw, p, theme):
+    draw.rectangle((0, 0, WIDTH-1, BAR_H-1), fill=p.panel)
+    image.paste(_brand(), (11, 9), _brand())
+    draw.text((39, 19), "选技大乱斗助手", anchor="lm", font=_font(14, True), fill=p.text)
+    for left, right, label, action in [
+        (329, 403, "浅色模式" if theme == "04" else "深色模式", "theme"),
+        (411, 519, "设置 / 攻略库", "settings"),
+    ]:
+        draw.rounded_rectangle((left, 6, right, 33), 8, fill=p.bg)
+        draw.text(((left+right)//2, 19), label, font=_font(13), anchor="mm", fill=p.text)
+        image.info["actions"].append((left, 6, right, 33, action))
+    draw.line((543, 20, 555, 20), fill=p.text)
+    draw.line((591, 15, 601, 25), fill=p.text)
+    draw.line((591, 25, 601, 15), fill=p.text)
+    image.info["actions"].extend([(528, 0, 572, 39, "toggle"), (573, 0, 619, 39, "quit")])
+
+
+def _page(theme, height, title, subtitle, card=None, *, banner=54):
     p = PALETTES[theme]
     image = Image.new("RGB", (WIDTH, height), p.bg)
     image.info.update(theme=theme, actions=[])
     draw = ImageDraw.Draw(image)
-    if theme == "04":
-        draw.rounded_rectangle((10, 10, 609, 86), 13, fill=p.panel)
-    else:
-        draw.line((0, 86, 619, 86), fill=p.line)
+    _toolbar(image, draw, p, theme)
     art, mask = _artwork(theme)
-    image.paste(art, (404, 10) if theme == "04" else (455, height - FOOTER_H), mask)
+    if theme == "04":
+        image.paste(art.crop((0, 0, 206, banner)), (414, BAR_H), mask.crop((0, 0, 206, banner)))
+    else:
+        image.paste(art, (455, height - FOOTER_H), mask)
+    mid = BAR_H + banner//2
     if card:
-        _face(image, card, 22, 22, 52, circle=theme == "04")
-    x = 88 if card else 22
-    draw.text((x, 18), title, font=_font(23, True), fill=p.text)
-    for line in _wrap(draw, subtitle, _font(14), 270-x, 1):
-        draw.text((x, 54), line, font=_font(14), fill=p.muted)
-    # The native settings control sits directly above this switch.
-    _button(image, (282, 48, 398, 77), "切至杏色薄雾" if theme == "04" else "切至余晖书页", "theme")
+        _face(image, card, 20, mid-21, 42, circle=theme == "04")
+    x = 75 if card else 20
+    draw.text((x, mid-11), title, font=_font(21 if banner > 54 else 18, True), fill=p.text, anchor="lm")
+    for line in _wrap(draw, subtitle, _font(14), 410-x, 1):
+        draw.text((x, mid+12), line, font=_font(14), fill=p.muted, anchor="lm")
     return image
 
 
@@ -206,13 +229,22 @@ def _footer(image, text):
 
 def render_ready(settings_url: str, capture_key="F8", toggle_key="F9", quit_key="Ctrl+Alt+Q",
                  *, theme=DEFAULT_THEME) -> Image.Image:
-    image = _page(theme, 160, "等待英雄选择", "选定英雄后自动切换到个人攻略")
-    _footer(image, f"{capture_key}  识别      {toggle_key}  隐藏      {quit_key}  退出")
+    image = _page(theme, 160, "等待英雄选择", "选定英雄后，自动显示个人攻略", banner=74)
+    p = PALETTES[theme]
+    draw = ImageDraw.Draw(image)
+    draw.line((20, 114, 598 if theme == "04" else 420, 114), fill=p.line)
+    x = 20
+    for key, label in [(capture_key, "识别"), (toggle_key, "隐藏"), (quit_key, "退出")]:
+        w = round(draw.textlength(key, font=_font(13))) + 18
+        draw.rounded_rectangle((x, 125, x+w, 148), 6, fill=p.panel, outline=p.line)
+        draw.text((x+w//2, 136), key, font=_font(13), fill=p.text, anchor="mm")
+        draw.text((x+w+8, 136), label, font=_font(13), fill=p.muted, anchor="lm")
+        x += w + 62
     return image
 
 
 def render_loading(message="正在读取屏幕…", toggle_key="F9", *, theme=DEFAULT_THEME) -> Image.Image:
-    image = _page(theme, 168, message, "正在定位英雄与流派，请稍候")
+    image = _page(theme, 168, message, "正在定位英雄与流派，请稍候", banner=68)
     _footer(image, f"{toggle_key}  隐藏")
     return image
 
@@ -350,7 +382,6 @@ def render_result(
         draw.text((479, top+12), str(card["score"]), font=_font(22, True), fill=color, anchor="ra")
         draw.text((478, top+44), "备选" if i else "首选", font=_font(13), fill=color, anchor="ra")
         _button(image, (500, top+22, 598, top+58), "选定英雄", card["name"], not i)
-        image.info["actions"].append((22, top, 598, top+step-1, card["name"]))
         opening = next(iter(_opening(card)), card.get("summary", ""))
         y = top+76
         if len(cards) == 1:

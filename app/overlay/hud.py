@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageTk
 from ..config import BASE_DIR, DEFAULT_THEME, load_json, save_json, state_file, user_dir
 from . import capture
 from .render import (
-    FOOTER_H, HEADER_H, HEIGHT, PALETTES, SCHOOLS_H,
+    BAR_H, FOOTER_H, HEADER_H, HEIGHT, PALETTES, SCHOOLS_H,
     SECTION_H, WIDTH, _font, render_error, render_loading, render_ready,
     render_result, viewport_crop,
 )
@@ -34,7 +34,7 @@ class Hud:
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.attributes("-alpha", alpha)
-        self.root.configure(bg="#0e141c", cursor="fleur")
+        self.root.configure(bg="#0e141c", cursor="arrow")
         # Keep a reference: Tk drops the icon if the PhotoImage is garbage-collected.
         self._window_icon: Optional[tk.PhotoImage] = None
         try:
@@ -44,29 +44,17 @@ class Hud:
             self._window_icon = None
         # Canvas is a normal Tk drawing widget: it displays the rendered Pillow
         # card and reliably receives mouse events for dragging.
-        self.canvas = tk.Canvas(self.root, bd=0, highlightthickness=0, bg="#0e141c", cursor="fleur")
+        self.canvas = tk.Canvas(self.root, bd=0, highlightthickness=0, bg="#0e141c", cursor="arrow")
         self.canvas.pack()
         self.image_item = self.canvas.create_image(0, 0, anchor="nw")
         self.action_command: Optional[Callable[[str], None]] = None
         self.settings_command = settings_command
-        self.settings_button: Optional[tk.Button] = None
-        if settings_command is not None:
-            self.settings_button = tk.Button(
-                self.root,
-                text="设置 / 攻略库",
-                command=settings_command,
-                font=("Microsoft YaHei UI", 9),
-                relief="flat",
-                bd=0,
-                highlightthickness=0,
-                cursor="hand2",
-            )
+        self._pressed = None
+        self._highlighted = None
+        self.highlight = self.canvas.create_image(0, 0, anchor="nw", state="hidden")
         self.root.withdraw()
         self.root.update_idletasks()
-        # A 620px card is comfortable at 1080p; scale it up on 1440p/1600p
-        # monitors so the text stays readable without changing the layout code.
-        screen_width = self.root.winfo_screenwidth()
-        self.scale = float(scale) if scale else max(1.0, min(1.3, screen_width / 1920.0))
+        self.scale = float(scale) if scale else 1.0
         self.hwnd = capture.top_level_hwnd(self.root.winfo_id())
         capture.apply_overlay_styles(self.hwnd)
         self.visible = False
@@ -87,18 +75,53 @@ class Hud:
         self.canvas.bind("<ButtonRelease-1>", self._drag_end)
         self.canvas.bind("<MouseWheel>", self._on_mousewheel)
         self.canvas.bind("<Motion>", self._hover)
+        self.canvas.bind("<Leave>", lambda _: self._highlight(None))
 
-    def _action_at(self, x, y):
+    def _target(self, x, y):
         if self.last_source is None:
             return None
-        x, y = x / self.scale, (y + self._scroll_offset) / self.scale
+        offset = 0 if y < round(BAR_H * self.scale) else self._scroll_offset
+        x, y = x / self.scale, (y + offset) / self.scale
         for left, top, right, bottom, value in self.last_source.info.get("actions", []):
             if left <= x <= right and top <= y <= bottom:
-                return value
+                return (left, top, right, bottom, value)
         return None
 
+    def _action_at(self, x, y):
+        target = self._target(x, y)
+        return target[-1] if target else None
+
     def _hover(self, event):
-        self.canvas.configure(cursor="hand2" if self._action_at(event.x, event.y) else "fleur")
+        target = self._target(event.x, event.y)
+        self.canvas.configure(cursor="hand2" if target else "arrow")
+        self._highlight(target)
+
+    def _highlight(self, target):
+        state = (target, target == self._pressed) if target else None
+        if state == self._highlighted:
+            return
+        self._highlighted = state
+        if not target:
+            self.canvas.itemconfigure(self.highlight, state="hidden")
+            return
+        left, top, right, bottom, action = target
+        dy = 0 if top < BAR_H else self._scroll_offset
+        x = round(left*self.scale)
+        y = max(round((BAR_H if dy else 0)*self.scale), round(top*self.scale)-dy)
+        patch = self.last_image.crop((x, y, round((right+1)*self.scale), round((bottom+1)*self.scale)-dy))
+        pressed = target == self._pressed
+        if action == "quit":
+            patch.paste("#b51c29" if pressed else "#cf2534", (0, 0, *patch.size))
+            draw = ImageDraw.Draw(patch)
+            x0, y0 = patch.width//2, patch.height//2
+            for d in (-5, 5):
+                draw.line((x0-5, y0-d, x0+5, y0+d), fill="white")
+        else:
+            tint = Image.new("RGB", patch.size, PALETTES[self.theme].accent)
+            patch = Image.blend(patch, tint, .26 if pressed else .13)
+        self._highlight_photo = ImageTk.PhotoImage(patch)
+        self.canvas.coords(self.highlight, x, y)
+        self.canvas.itemconfigure(self.highlight, state="normal", image=self._highlight_photo)
 
     # ------------------------------------------------------------- position
     def _load_position(self) -> Optional[Tuple[int, int]]:
@@ -116,19 +139,25 @@ class Hud:
             pass
 
     def _drag_start(self, event) -> None:
+        self._pressed = self._target(event.x, event.y)
+        self._highlight(self._pressed)
+        self._dragging = event.x < 329*self.scale and event.y < round(BAR_H * self.scale)
+        if not self._dragging:
+            return
         self._press = (event.x_root, event.y_root)
         self._moved = False
         self._drag_offset = (
             int(event.x_root) - int(self.root.winfo_rootx()),
             int(event.y_root) - int(self.root.winfo_rooty()),
         )
-        self._dragging = True
 
     def _drag_move(self, event) -> None:
         if not self._dragging:
+            self._highlight(self._pressed if self._pressed == self._target(event.x, event.y) else None)
             return
         if not self._moved and max(abs(event.x_root-self._press[0]), abs(event.y_root-self._press[1])) < 5:
             return
+        self.canvas.configure(cursor="fleur")
         self._moved = True
         x = int(event.x_root) - self._drag_offset[0]
         y = int(event.y_root) - self._drag_offset[1]
@@ -141,15 +170,20 @@ class Hud:
         self.last_position = (x, y)
         self.saved_position = (x, y)
 
-    def _drag_end(self, _event=None) -> None:
-        if not self._dragging:
-            return
-        self._dragging = False
-        if self._moved:
-            self._save_position()
-        elif self.action_command and _event:
-            action = self._action_at(_event.x, _event.y)
-            if action:
+    def _drag_end(self, event) -> None:
+        pressed, self._pressed = self._pressed, None
+        self._highlight(None)
+        if self._dragging:
+            self._dragging = False
+            self.canvas.configure(cursor="arrow")
+            if self._moved:
+                self._save_position()
+        elif pressed and pressed == self._target(event.x, event.y):
+            action = pressed[-1]
+            if action == "settings":
+                if self.settings_command:
+                    self.settings_command()
+            elif self.action_command:
                 self.action_command(action)
 
     def _place(
@@ -185,28 +219,16 @@ class Hud:
         max_offset = max(0, self._full_image.height - self._viewport_height)
         self._scroll_offset = max(0, min(max_offset, self._scroll_offset + step))
         self._render_viewport()
+        self._hover(event)
         return "break"
-
-    def _place_settings_button(self) -> None:
-        if self.settings_button is None:
-            return
-        p = PALETTES[self.theme]
-        self.settings_button.configure(bg=p.panel, fg=p.text, activebackground=p.accent, activeforeground=p.bg)
-        if self._scroll_offset:
-            self.settings_button.place_forget()
-            return
-        self.settings_button.place(
-            x=round(282 * self.scale),
-            y=round(15 * self.scale),
-            width=round(116 * self.scale),
-            height=round(29 * self.scale),
-        )
 
     def _render_viewport(self) -> None:
         if self._full_image is None:
             return
         view, offset = viewport_crop(self._full_image, self._scroll_offset, self._viewport_height)
         self._scroll_offset = offset
+        if offset:
+            view.paste(self._full_image.crop((0, 0, view.width, round(BAR_H*self.scale))), (0, 0))
         if offset + view.height < self._full_image.height:
             p = PALETTES[self.theme]
             hint = view.copy()
@@ -224,7 +246,8 @@ class Hud:
         self.photo = ImageTk.PhotoImage(view)
         self.canvas.config(width=view.width, height=view.height)
         self.canvas.itemconfigure(self.image_item, image=self.photo)
-        self._place_settings_button()
+        self._highlight(None)
+        self.canvas.configure(cursor="arrow")
         x, y = self._place(
             view,
             self._game_hwnd,

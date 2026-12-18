@@ -60,8 +60,8 @@ class GuideEditorWiringTest(unittest.TestCase):
     def test_hud_has_a_settings_button(self) -> None:
         text = (ROOT / "app" / "overlay" / "hud.py").read_text(encoding="utf-8")
         self.assertIn("settings_command", text)
-        self.assertIn("settings_button", text)
-        self.assertIn("设置 / 攻略库", text)
+        from app.overlay.render import render_ready
+        self.assertIn("settings", [a[-1] for a in render_ready("").info["actions"]])
 
     def test_agent_passes_the_button_callback(self) -> None:
         text = (ROOT / "app/desktop/controller.py").read_text(encoding="utf-8")

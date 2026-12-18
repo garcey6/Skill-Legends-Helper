@@ -21,8 +21,8 @@ def test_pick_any_rank_and_back_after_scroll():
     for card in rec["recommendations"]:
         name = card["name"]
         x, y, right, bottom, _ = next(r for r in view.info["actions"] if r[-1] == name)
-        hud._scroll_offset = round(y * hud.scale)
-        assert hud._action_at(round((x + 5) * hud.scale), 6) == name
+        hud._scroll_offset = round(y * hud.scale) - 60
+        assert hud._action_at(round((x + 5) * hud.scale), 66) == name
         guide = render_guide(card)
         assert guide.width == 620
         assert guide.info["actions"][0][-1] == "back"
